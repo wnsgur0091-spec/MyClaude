@@ -42,7 +42,7 @@ export default async function AdminHome() {
   return (
     <>
       <div className="dash">
-        <section className={`panel stat-card ${syncBad ? "bad" : "ok"}`}>
+        <section className={`panel stat-card ${minsAgo === null ? "" : syncBad ? "bad" : "ok"}`}>
           <div className="label">주문 연동 서버 마지막 동기화</div>
           <b>{minsAgo === null ? "기록 없음" : minsAgo < 1 ? "방금" : `${minsAgo}분 전`}</b>
           <span className="small">
