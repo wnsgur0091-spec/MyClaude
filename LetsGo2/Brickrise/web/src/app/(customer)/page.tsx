@@ -14,7 +14,7 @@ export default function HomePage() {
         <p style={{ margin: "4px 0 0" }}>기본 제작비 + 블럭 10개당 {PRICE_PER_10_BLOCKS}원 + 배송비 {won(SHIPPING_FEE)}</p>
       </div>
       <ul className="plain small">
-        <li>사용 부품: MYTOYS 디폼블럭 (8×8×7mm). 브릭라이즈는 MYTOYS와 제휴 관계가 없습니다.</li>
+        <li>구성품: 컬러스토리 정품 디폼블럭 8mm (8×8×5mm, 16색), 조립용 망치 1개, QR 조립 설명서 안내지. 브릭라이즈는 컬러스토리와 제휴 관계가 없습니다.</li>
         <li>맞춤 제작 상품이라 단순 변심 반품이 어렵습니다. 문의는 네이버 톡톡으로 받습니다.</li>
       </ul>
       <div className="spacer" />

@@ -25,9 +25,13 @@ export function colorCounts(m: BrickModel): Array<{ color: number; count: number
   return [...o.entries()].map(([color, count]) => ({ color, count })).sort((a, b) => b.count - a.count);
 }
 
-/** 실물 크기(mm): 가로·세로 8mm, 높이(층) 7mm */
+/** 블럭 한 칸 크기(mm): 가로·세로 8mm, 높이(층) 5mm (컬러스토리 정품 디폼블럭 8mm) */
+export const CELL_MM = 8;
+export const LAYER_MM = 5;
+
+/** 실물 크기(mm) */
 export function sizeMm(m: BrickModel, flat: boolean) {
-  return flat ? `${m.X * 8} × ${m.Z * 8}mm` : `${m.X * 8} × ${m.Z * 8} × ${m.Y * 7}mm`;
+  return flat ? `${m.X * CELL_MM} × ${m.Z * CELL_MM}mm` : `${m.X * CELL_MM} × ${m.Z * CELL_MM} × ${m.Y * LAYER_MM}mm`;
 }
 
 /** 수직축 기준 90° 회전 k번 (미리보기용) */

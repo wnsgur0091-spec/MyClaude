@@ -72,7 +72,7 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
     setCheckFail(null);
     const c = initialChecks();
     c.q = ["run", c.q[1]];
-    c.g = ["wait", type === "solid" ? "3D 모델 → 디폼블럭 배치" : "픽셀 배치 · 36색 배색"];
+    c.g = ["wait", type === "solid" ? "3D 모델 → 디폼블럭 배치" : "픽셀 배치 · 16색 배색"];
     setChecks({ ...c });
     const fd = new FormData();
     fd.set("type", type); fd.set("size", String(size));
