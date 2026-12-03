@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef } from "react";
-import { getCell, rotateModel, type BrickModel } from "@/shared/model";
+import { CELL_MM, getCell, LAYER_MM, rotateModel, type BrickModel } from "@/shared/model";
 import { rgbCss } from "@/shared/palette";
 
 /** 브릭 모델 미리보기: 평면은 정면 격자, 입체는 등각 투영 (docs/demo.html의 drawFlat / drawIso) */
@@ -41,7 +41,7 @@ function drawFlat(cv: HTMLCanvasElement, m: BrickModel, W: number, maxH: number)
 }
 
 function drawIso(cv: HTMLCanvasElement, m: BrickModel, W: number, Hh: number) {
-  const c = prep(cv, W, Hh), HR = 7 / 8;
+  const c = prep(cv, W, Hh), HR = LAYER_MM / CELL_MM;
   const raw = (x: number, y: number, z: number): [number, number] => [x - z, (x + z) * 0.5 - y * HR];
   const corners: Array<[number, number]> = [];
   for (const x of [0, m.X]) for (const y of [0, m.Y]) for (const z of [0, m.Z]) corners.push(raw(x, y, z));

@@ -37,6 +37,16 @@ p{margin:0}
 .photo img{display:block;width:100%;border-radius:10px}
 .arrow{font-family:var(--f-display);color:var(--brick);text-shadow:0 2px 0 rgba(0,0,0,.08)}
 canvas{display:block}
+.kit{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:30px}
+.kitcard{padding:18px;text-align:center}
+.kitcard .kv{height:220px;display:grid;place-items:center;background:var(--surface-2);border-radius:18px;margin-bottom:14px}
+.kitcard h3{font-size:28px}
+.kitcard p{font-size:16px;color:var(--ink-2);margin-top:6px;line-height:1.5}
+.swatches{display:grid;grid-template-columns:repeat(4,38px);gap:8px}
+.swatches i{width:38px;height:38px;border-radius:7px;position:relative;box-shadow:inset 0 -4px 0 rgba(0,0,0,.18)}
+.swatches i::after{content:"";position:absolute;left:10px;top:9px;width:18px;height:18px;border-radius:50%;background:rgba(255,255,255,.22);box-shadow:0 1px 0 rgba(0,0,0,.2)}
+.leaf{background:#fff;border:2px solid var(--line);border-radius:12px;padding:14px;display:grid;justify-items:center;gap:8px;font-size:16px;transform:rotate(-4deg)}
+.leaf img{width:96px;height:96px}
 #detail{display:grid;gap:0;width:860px}
 
 /* 대표 이미지 */
@@ -162,20 +172,48 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   <table class="t">
     <thead><tr><th>크기 (가로 기준)</th><th>가로 칸 수</th><th>평면 기본 제작비</th><th>입체 기본 제작비</th></tr></thead>
     <tbody>
-      <tr><td>5cm</td><td>약 6칸</td><td><span class="tbd">9,500원</span></td><td><span class="tbd">13,900원</span></td></tr>
-      <tr><td>10cm</td><td>약 12칸</td><td><span class="tbd">11,500원</span></td><td><span class="tbd">16,900원</span></td></tr>
-      <tr><td>15cm</td><td>약 18칸</td><td><span class="tbd">12,900원</span></td><td><span class="tbd">17,900원</span></td></tr>
+      <tr><td>5cm</td><td>약 6칸</td><td>12,900원</td><td>16,900원</td></tr>
+      <tr><td>10cm</td><td>약 12칸</td><td>14,900원</td><td>19,900원</td></tr>
+      <tr><td>15cm</td><td>약 18칸</td><td>16,900원</td><td>23,900원</td></tr>
     </tbody>
   </table>
   <div class="formula">
-    <b>결제 금액 = 기본 제작비 + 블럭 10개당 <span class="tbd">100원</span> + 배송비 <span class="tbd">3,000원</span></b><br>
-    <span class="ex">예) 평면 10cm, 블럭 59개 → 11,500 + 600 (10개 × 6) + 3,000 = <b>15,100원</b></span><br>
+    <b>결제 금액 = 기본 제작비 + 블럭 10개당 150원 + 배송비 3,000원</b><br>
+    <span class="ex">예) 평면 10cm, 블럭 59개 → 14,900 + 900 (10개 × 6) + 3,000 = <b>18,800원</b></span><br>
     <span style="font-size:18px;color:var(--ink-3)">블럭 수는 사진마다 달라요. 시안에서 정확한 금액을 먼저 확인하세요.</span>
   </div>
 </section>
 
-<!-- 상세 4: 주문 방법 -->
-<section id="d4" class="d" data-out="04_order_code_860.png">
+<!-- 상세 4: 키트 구성 -->
+<section id="d7" class="d" data-out="04_kit_860.png">
+  <span class="eyebrow">키트 구성</span>
+  <h2 style="font-size:52px;margin-top:18px">상자를 열면 이렇게 들어 있어요</h2>
+  <div class="kit">
+    <div class="card kitcard"><div class="kv"><div id="swatches" class="swatches"></div></div>
+      <h3>디폼블럭 8mm</h3><p>컬러스토리 정품 · 8×8×5mm · 16색<br>내 시안에 필요한 색만, 여분까지 넣어 드려요</p></div>
+    <div class="card kitcard"><div class="kv">
+      <svg viewBox="0 0 240 200" width="230" height="190" aria-label="조립용 망치 그림">
+        <defs>
+          <linearGradient id="rod" x1="0" x2="1"><stop offset="0" stop-color="#9aa1ab"/><stop offset=".5" stop-color="#eef1f4"/><stop offset="1" stop-color="#7d848e"/></linearGradient>
+          <linearGradient id="band" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#c9ced6"/><stop offset=".45" stop-color="#ffffff"/><stop offset="1" stop-color="#8c939d"/></linearGradient>
+          <linearGradient id="cap" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#d9dde3"/></linearGradient>
+        </defs>
+        <g transform="rotate(-35 120 100)">
+          <rect x="114" y="62" width="12" height="138" rx="6" fill="url(#rod)"/>
+          <rect x="52" y="34" width="44" height="36" rx="10" fill="url(#cap)" stroke="#c3c8cf" stroke-width="2"/>
+          <rect x="144" y="34" width="44" height="36" rx="10" fill="url(#cap)" stroke="#c3c8cf" stroke-width="2"/>
+          <rect x="86" y="30" width="68" height="44" rx="6" fill="url(#band)" stroke="#8c939d" stroke-width="2"/>
+        </g>
+      </svg></div>
+      <h3>조립용 망치</h3><p>블럭을 단단히 끼울 때 톡톡<br>양쪽 머리가 플라스틱이라 블럭이 긁히지 않아요</p></div>
+    <div class="card kitcard"><div class="kv"><div class="leaf"><img class="qr" alt=""><b>조립 설명서는<br>휴대폰으로</b></div></div>
+      <h3>QR 안내지</h3><p>QR을 찍으면 내 키트 전용<br>층별 조립 설명서가 열려요</p></div>
+  </div>
+  <p class="lead" style="margin-top:22px;font-size:19px">사진은 이해를 돕기 위한 그림이에요. 실제 구성품 사진으로 바꿀 예정이에요.</p>
+</section>
+
+<!-- 상세 5: 주문 방법 -->
+<section id="d4" class="d" data-out="05_order_code_860.png">
   <span class="eyebrow">주문 방법 · 꼭 읽어 주세요</span>
   <h2 style="font-size:52px;margin-top:18px">주문 코드대로 결제해 주세요</h2>
   <p class="lead" style="margin-top:12px">시안을 만들면 아래처럼 주문 코드가 나와요.</p>
@@ -190,8 +228,8 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   <p class="lead" style="margin-top:14px;font-size:20px">시안 만들기: <b><span class="tbd">brickrise.vercel.app</span></b></p>
 </section>
 
-<!-- 상세 5: 시작하기 -->
-<section id="d5" class="d" data-out="05_cta_860.png">
+<!-- 상세 6: 시작하기 -->
+<section id="d5" class="d" data-out="06_cta_860.png">
   <div class="logo" style="font-size:40px"><i></i>브릭라이즈</div>
   <h2>지금 사진 한 장으로<br>무료 시안을 만들어 보세요</h2>
   <div class="btn">내 브릭 만들기 →</div>
@@ -200,13 +238,13 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   <p class="free">로그인 없이 · 무료 시안 하루 3번 · 시안 확인 후 결제</p>
 </section>
 
-<!-- 상세 6: 꼭 확인해 주세요 -->
-<section id="d6" class="d" data-out="06_notice_860.png">
+<!-- 상세 7: 꼭 확인해 주세요 -->
+<section id="d6" class="d" data-out="07_notice_860.png">
   <span class="eyebrow">구매 전 꼭 확인해 주세요</span>
   <div class="notice">
     <div><b>맞춤 제작 상품이에요</b>고객님 사진으로 하나씩 만드는 상품이라 단순 변심에 의한 교환·반품이 어려워요.</div>
-    <div><b>시안과 실물은 조금 다를 수 있어요</b>시안 이미지는 AI로 만든 예시예요. 블럭 색상은 정해진 36색 중 가장 가까운 색으로 바뀌어 색감·디테일·크기에 차이가 있을 수 있어요.</div>
-    <div><b>구성품</b>MYTOYS 디폼블럭 (8×8×7mm), 색상별 여분 포함, QR 조립 설명서 안내지 1장.<br>브릭라이즈는 MYTOYS와 제휴 관계가 없어요.</div>
+    <div><b>시안과 실물은 조금 다를 수 있어요</b>시안 이미지는 AI로 만든 예시예요. 블럭 색상은 정해진 16색 중 가장 가까운 색으로 바뀌어 색감·디테일·크기에 차이가 있을 수 있어요.</div>
+    <div><b>구성품</b>컬러스토리 정품 디폼블럭 8mm (8×8×5mm, 16색) 색상별 여분 포함, 조립용 망치 1개, QR 조립 설명서 안내지 1장.<br>브릭라이즈는 컬러스토리와 제휴 관계가 없어요.</div>
     <div><b>안전 정보</b>KC 안전확인 신고번호 <span class="tbd">확정 후 기입</span> · 사용 연령 <span class="tbd">확정 후 기입</span><br>작은 부품이 있어 삼킬 위험이 있으니 만 3세 미만 어린이의 손에 닿지 않게 해 주세요.</div>
     <div><b>배송</b>결제 확인 후 2~5일 안에 제작해 발송해요. 블럭이 모자라거나 궁금한 점은 <b style="display:inline;font-size:20px">네이버 톡톡</b>으로 문의해 주세요.</div>
   </div>
@@ -225,7 +263,7 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   function rotate(m,k){let cur=m;for(let t=0;t<((k%4)+4)%4;t++){const o=cur,n=mk(o.Z,o.Y,o.X);for(let y=0;y<o.Y;y++)for(let x=0;x<n.X;x++)for(let z=0;z<n.Z;z++)n.set(x,y,z,o.get(z,y,o.Z-1-x));cur=n}return cur}
   /* ---- 사진 → 평면 배색 (사이트와 같은 로직) ---- */
   function lab(r,g,b){const f=c=>{c/=255;return c>.04045?Math.pow((c+.055)/1.055,2.4):c/12.92};let R=f(r),G=f(g),B=f(b);let x=(R*.4124+G*.3576+B*.1805)/.95047,y=R*.2126+G*.7152+B*.0722,z=(R*.0193+G*.1192+B*.9505)/1.08883;const h=t=>t>.008856?Math.cbrt(t):7.787*t+16/116;x=h(x);y=h(y);z=h(z);return[116*y-16,500*(x-y),200*(y-z)]}
-  const PLAB=PAL.map(p=>lab(...p.rgb)), NEU=new Set(PAL.map((p,i)=>["흰색","회색","진회색","검정색"].includes(p.name)?i:-1).filter(i=>i>=0));
+  const PLAB=PAL.map(p=>lab(...p.rgb)), NEU=new Set(PAL.map((p,i)=>["흰색","회색","검정색"].includes(p.name)?i:-1).filter(i=>i>=0));
   function nearest(r,g,b){const L=lab(r,g,b),gray=Math.max(r,g,b)-Math.min(r,g,b)<42;let bi=0,bd=1e9;PLAB.forEach((p,i)=>{if(gray&&!NEU.has(i))return;const d=(p[0]-L[0])**2+(p[1]-L[1])**2+(p[2]-L[2])**2;if(d<bd){bd=d;bi=i}});return bi}
   function flatFrom(img,cols){
     const W=Math.min(240,img.naturalWidth),H=Math.round(W*img.naturalHeight/img.naturalWidth),cv=document.createElement("canvas");cv.width=W;cv.height=H;
@@ -243,7 +281,7 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   /* ---- 그리기 ---- */
   const shade=(rgb,s)=>`rgb(${rgb.map(v=>Math.min(255,Math.round(v*s))).join(",")})`;
   function prep(cv,w,h){const dpr=2;cv.width=w*dpr;cv.height=h*dpr;cv.style.width=w+"px";cv.style.height=h+"px";const c=cv.getContext("2d");c.setTransform(dpr,0,0,dpr,0,0);return c}
-  function drawIso(cv,m,W,Hh){const c=prep(cv,W,Hh),HR=7/8,raw=(x,y,z)=>[(x-z),(x+z)*.5-y*HR],pts=[];
+  function drawIso(cv,m,W,Hh){const c=prep(cv,W,Hh),HR=5/8,raw=(x,y,z)=>[(x-z),(x+z)*.5-y*HR],pts=[];
     for(const x of[0,m.X])for(const y of[0,m.Y])for(const z of[0,m.Z])pts.push(raw(x,y,z));
     const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys);
     const s=Math.min((W-30)/(mxx-mnx),(Hh-30)/(mxy-mny)),ox=(W-(mxx-mnx)*s)/2-mnx*s,oy=(Hh-(mxy-mny)*s)/2-mny*s,P=(x,y,z)=>{const r=raw(x,y,z);return[r[0]*s+ox,r[1]*s+oy]};
@@ -262,6 +300,7 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   const img = await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=photoUrl});
   document.querySelectorAll("img.sample-photo").forEach(e=>e.src=photoUrl);
   document.querySelectorAll("#qr, img.qr").forEach(e => e.src = "qr.svg");
+  document.getElementById("swatches").innerHTML = PAL.map(p => `<i title="${p.no} ${p.name}" style="background:rgb(${p.rgb.join(",")})"></i>`).join("");
   const models = { solid150: sample("150"), solid100: sample("100"), flat100: flatFrom(img, 12) };
   document.querySelectorAll("canvas[data-model]").forEach(cv=>{
     const m = models[cv.dataset.model], w=+cv.dataset.w, h=+cv.dataset.h;

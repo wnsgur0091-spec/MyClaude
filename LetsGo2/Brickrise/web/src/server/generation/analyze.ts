@@ -18,7 +18,7 @@ export type GridAnalysis = {
  * 사진 → 칸 격자 배색 (docs/demo.html의 analyze를 옮긴 것).
  * 1) 투명 배경이 없으면 테두리 색(중앙값)과 비슷한 영역을 바깥에서부터 채워 배경으로 본다
  * 2) 칸마다 피사체 픽셀이 40% 넘으면 평균색, 아니면 빈칸
- * 3) 밝기 상위 5%가 225가 되도록 밝기 보정 후 36색 중 가장 가까운 색
+ * 3) 밝기 상위 5%가 225가 되도록 밝기 보정 후 팔레트(16색) 중 가장 가까운 색
  */
 export function analyzeGrid(img: RgbaImage, cols: number): GridAnalysis {
   const { width: W, height: H, data: d } = img;

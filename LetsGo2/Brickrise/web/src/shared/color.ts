@@ -17,7 +17,7 @@ export function rgbToLab(r: number, g: number, b: number): [number, number, numb
 
 const PLAB = PALETTE.map((c) => rgbToLab(...c.rgb));
 
-/** 자동 배색 36색 중 Lab 거리가 가장 가까운 색의 PALETTE 인덱스. 회색조 픽셀은 무채색에서만 고른다. */
+/** 자동 배색 색 중 Lab 거리가 가장 가까운 색의 PALETTE 인덱스. 회색조 픽셀은 무채색에서만 고른다. */
 export function nearestColor(r: number, g: number, b: number): number {
   const L = rgbToLab(r, g, b);
   const gray = Math.max(r, g, b) - Math.min(r, g, b) < 42;

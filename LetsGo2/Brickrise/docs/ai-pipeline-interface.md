@@ -27,13 +27,14 @@ type SolidInput = {
 type BrickModel = { X: number; Y: number; Z: number; cells: number[] };
 ```
 
-- `X` 가로 칸, `Y` 높이(층, 아래가 0), `Z` 깊이 칸. 칸 하나 = 디폼블럭 하나 (8 × 8 × 7mm)
-- `cells[(y * Z + z) * X + x]` = 39색 팔레트 인덱스(0~38, `web/src/shared/palette.ts` 순서 = `prototype/pal39.py` 순서), 빈칸은 `-1`
-- 자동 배색은 36색만: 투명색·야광색·투명야광색(33·34·39번, 인덱스 32·33·38)은 쓰지 않는다
+- `X` 가로 칸, `Y` 높이(층, 아래가 0), `Z` 깊이 칸. 칸 하나 = 컬러스토리 정품 디폼블럭 8mm 하나 (8 × 8 × 5mm, 2026-12 변경: 이전 7mm)
+- `cells[(y * Z + z) * X + x]` = 16색 팔레트 인덱스(0~15, `web/src/shared/palette.ts` 순서 = `prototype/pal16.py` 순서), 빈칸은 `-1`
+- 16색 전부 자동 배색에 쓴다 (투명·야광색 없음)
+- 높이 방향 칸은 5mm: 복셀화할 때 층 높이를 5mm로 잡아야 실물 비율이 맞는다 (`prototype/cube.py`의 `H=7.0`은 이전 블럭 기준)
 - 내부는 채우고, 떨어진 조각이 없어야 한다 (`prototype/cube.py`의 규칙)
 - 가로(`X`)는 `cols`에 맞춘다
 
-`prototype/cube.py`가 저장하는 `grid.npy`(`X × Y × Z`, 값 = 36색 이름 목록의 인덱스, 빈칸 -1)는 축 순서와 색 인덱스 기준이 다르므로, 연결할 때 위 형식으로 바꿔 주어야 한다.
+`prototype/cube.py`가 저장하는 `grid.npy`(`X × Y × Z`, 값 = 이전 36색 이름 목록의 인덱스, 빈칸 -1)는 축 순서와 색 인덱스 기준이 다르므로 (`pal16.py`로 바꾼 뒤), 연결할 때 위 형식으로 바꿔 주어야 한다.
 
 ## 교체 방법
 

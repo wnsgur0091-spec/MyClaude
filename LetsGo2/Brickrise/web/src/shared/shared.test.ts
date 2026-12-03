@@ -20,25 +20,24 @@ describe("주문 코드", () => {
 });
 
 describe("가격", () => {
-  it("기본 제작비 + ceil(블럭 수 / 10) × 100원 + 배송비", () => {
-    expect(calcPrice("solid", 10, 298)).toEqual({ base: 16900, blockCount: 298, blockQty: 30, blocks: 3000, productTotal: 19900, shipping: 3000, total: 22900 });
-    expect(calcPrice("flat", 10, 59).total).toBe(15100); // BR-2D10-KYSB
+  it("기본 제작비 + ceil(블럭 수 / 10) × 150원 + 배송비", () => {
+    expect(calcPrice("solid", 10, 298)).toEqual({ base: 19900, blockCount: 298, blockQty: 30, blocks: 4500, productTotal: 24400, shipping: 3000, total: 27400 });
+    expect(calcPrice("flat", 10, 59).total).toBe(18800); // 14,900 + 150 × 6 + 3,000
     expect(calcPrice("flat", 5, 30).blockQty).toBe(3);
   });
 });
 
 describe("팔레트", () => {
-  it("39색, 자동 배색은 투명·야광 3색을 뺀 36색", () => {
-    expect(PALETTE).toHaveLength(39);
-    expect(AUTO_INDICES).toHaveLength(36);
-    expect(AUTO_INDICES.map((i) => PALETTE[i].no)).not.toContain("33");
+  it("컬러스토리 16색 세트, 전부 자동 배색에 사용", () => {
+    expect(PALETTE).toHaveLength(16);
+    expect(AUTO_INDICES).toHaveLength(16);
+    expect(PALETTE.map((c) => c.no)).toEqual(Array.from({ length: 16 }, (_, i) => String(i + 1).padStart(2, "0")));
   });
   it("가장 가까운 색: 순색은 같은 이름, 회색조는 무채색만", () => {
-    expect(PALETTE[nearestColor(232, 38, 43)].name).toBe("빨강색");
-    expect(PALETTE[nearestColor(14, 102, 197)].name).toBe("파랑색");
-    expect(["흰색", "회색", "진회색", "검정색"]).toContain(PALETTE[nearestColor(200, 205, 200)].name);
-    // 투명색(213,211,217)과 거의 같은 색이어도 자동 배색에서는 고르지 않음
-    expect(PALETTE[nearestColor(213, 211, 217)].no).not.toBe("33");
+    expect(PALETTE[nearestColor(193, 40, 24)].name).toBe("빨강색");
+    expect(PALETTE[nearestColor(24, 78, 166)].name).toBe("연파랑색");
+    expect(PALETTE[nearestColor(240, 240, 240)].name).toBe("흰색");
+    expect(["흰색", "회색", "검정색"]).toContain(PALETTE[nearestColor(200, 205, 200)].name);
   });
 });
 

@@ -6,7 +6,9 @@ import { getStore, paymentTotal } from "@/server/db";
 import { colorCounts, sizeMm } from "@/shared/model";
 import { normalizeCode } from "@/shared/orderCode";
 import { optionLabel } from "@/shared/options";
-import { PALETTE } from "@/shared/palette";
+import { paletteColor, PALETTE } from "@/shared/palette";
+
+const PALETTE_SIZE = PALETTE.length;
 import { won } from "@/shared/pricing";
 
 /** 여분: 색상별 5% (최소 2개) — prototype/cube.py와 같은 규칙 */
@@ -56,8 +58,8 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
               <tbody>
                 {counts.map(({ color, count, spare: sp }) => (
                   <tr key={color}>
-                    <td className="mono">{PALETTE[color].no}</td>
-                    <td><span className="sw" style={{ display: "inline-flex", padding: 0, background: "none" }}><i style={{ background: `rgb(${PALETTE[color].rgb.join(",")})` }} />{PALETTE[color].name}</span></td>
+                    <td className="mono">{paletteColor(color).no}</td>
+                    <td><span className="sw" style={{ display: "inline-flex", padding: 0, background: "none" }}><i style={{ background: `rgb(${paletteColor(color).rgb.join(",")})` }} />{paletteColor(color).name}</span></td>
                     <td className="num">{count}</td>
                     <td className="num">{sp}</td>
                     <td className="num"><b>{count + sp}</b></td>
@@ -67,6 +69,8 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
               </tbody>
             </table>
           </div>
+          <p className="small" style={{ margin: 0 }}><b>함께 담기:</b> 조립용 망치 1개, QR 조립 설명서 안내지 1장</p>
+          {counts.some((c) => c.color >= PALETTE_SIZE) && <div className="notice warn">이전 팔레트(39색)로 만든 시안이라 일부 색을 알 수 없어요. 고객에게 시안을 다시 만들어 달라고 안내해 주세요.</div>}
           {!w && <p className="small" style={{ margin: 0 }}>무게 환산은 BLOCK_WEIGHT_G(블럭 1개 무게) 환경변수를 설정하면 표시돼요.</p>}
         </section>
       </div>

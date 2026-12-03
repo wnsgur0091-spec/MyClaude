@@ -96,7 +96,7 @@ describe("주문 검증 4단계", () => {
   it("옵션 불일치 / 수량 부족·초과 / 금액 불일치", () => {
     expect(keys(runChecks(oc, { ...paid, type: "flat" }, now)).at(-1)).toBe("opt:옵션 불일치");
     expect(keys(runChecks(oc, { ...paid, qty: 28 }, now)).at(-1)).toBe("qty:수량 부족");
-    expect(runChecks(oc, { ...paid, qty: 28 }, now).at(-1)!.message).toContain("200원");
+    expect(runChecks(oc, { ...paid, qty: 28 }, now).at(-1)!.message).toContain("300원"); // 2 × 150원
     expect(keys(runChecks(oc, { ...paid, qty: 31 }, now)).at(-1)).toBe("qty:수량 초과");
     expect(keys(runChecks(oc, { ...paid, amount: 19900 }, now)).at(-1)).toBe("amt:금액 불일치"); // 배송비 빠진 금액
   });
