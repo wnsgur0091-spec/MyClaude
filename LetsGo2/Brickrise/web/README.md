@@ -15,7 +15,8 @@ web/src/
 │     ├─ consents/         POST 사진 받기 전 동의 기록
 │     ├─ drafts/           POST 사진 업로드 → 품질 검사 → 무료 횟수 → 시안 생성
 │     ├─ order-codes/      POST 주문 코드 발급
-│     └─ admin/            POST login · DELETE login(로그아웃) · POST verify(결제 후 검증)
+│     ├─ admin/            POST login · DELETE login(로그아웃) · POST verify(결제 후 검증) · order-codes 조회 · verifications 처리 완료
+│     └─ bridge/           주문 연동 서버(naver-bridge) 전용: orders · confirmations · heartbeat (BRIDGE_SECRET 인증)
 ├─ components/
 │  ├─ customer/            고객 화면 컴포넌트 (MakeWizard 등)
 │  ├─ admin/               관리자 화면 컴포넌트
@@ -66,6 +67,7 @@ npm run build     # 운영 빌드
    - `SESSION_SECRET`: 길고 무작위인 문자열 (예: `openssl rand -hex 32` 결과)
    - `NEXT_PUBLIC_NAVER_STORE_URL`: 네이버 스마트스토어 상품 페이지 주소 (선택)
    - `BLOCK_WEIGHT_G`: 블럭 1개 무게 g (선택, 작업지시서 무게 환산)
+   - `BRIDGE_SECRET`: 주문 연동 서버와 같은 값 (24자 이상). 자동 연동을 쓸 때만. 설정 방법은 [`../naver-bridge/README.md`](../naver-bridge/README.md)
 5. 환경변수를 추가·변경한 뒤에는 Deployments → 최신 배포의 ⋯ → Redeploy (환경변수는 새 배포부터 적용). 이후 `main`에 머지되면 자동으로 운영 배포되고, PR마다 미리보기 배포가 만들어집니다.
 
 `web/vercel.json`에 다음 설정이 들어 있어 대시보드에서 따로 할 필요가 없습니다.

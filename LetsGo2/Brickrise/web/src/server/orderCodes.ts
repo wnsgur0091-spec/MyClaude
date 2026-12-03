@@ -2,7 +2,7 @@ import "server-only";
 import { CODE_VALID_DAYS, formatCode, normalizeCode, parseCode } from "@/shared/orderCode";
 import { optionLabel, type ShapeType, type SizeCm } from "@/shared/options";
 import { calcPrice, PRICE_PER_10_BLOCKS, won } from "@/shared/pricing";
-import { getStore, paymentTotal, type CheckResult, type OrderCode, type OrderVerification } from "./db";
+import { getStore, paymentTotal, type CheckResult, type OrderCode, type OrderVerification, type VerificationSource } from "./db";
 import { newId, randomCodeChars } from "./ids";
 
 /** 시안에 대한 주문 코드 발급. 같은 시안에 아직 유효한 코드가 있으면 그대로 돌려준다 */
@@ -74,11 +74,23 @@ export function runChecks(oc: OrderCode | null, paid: PaidInfo, now: Date): Chec
   return out;
 }
 
-export async function verifyOrder(paid: PaidInfo): Promise<OrderVerification> {
+export async function verifyOrder(
+  paid: PaidInfo,
+  opts: { source?: VerificationSource; naverProductOrderIds?: string[] } = {},
+): Promise<OrderVerification> {
   const store = getStore();
+  const source = opts.source ?? "manual";
   const code = normalizeCode(paid.code);
   const oc = parseCode(code) ? await store.getOrderCode(code) : null;
   const now = new Date();
+  const orderNo = paid.naverOrderNo.trim();
+
+  // 같은 네이버 주문으로 이미 통과한 코드면 그 결과를 그대로 돌려준다 (중복 검증·중복 발주확인 방지)
+  if (oc?.usedAt && oc.orderId && orderNo) {
+    const prev = await store.getVerification(oc.orderId);
+    if (prev && prev.naverOrderNo === orderNo) return prev;
+  }
+
   const checks = runChecks(oc, paid, now);
   let passed = checks.length === 4 && checks.every((c) => c.ok);
   const id = newId();
@@ -88,9 +100,16 @@ export async function verifyOrder(paid: PaidInfo): Promise<OrderVerification> {
     checks.splice(0, checks.length, { key: "code", ok: false, title: "이미 사용된 코드", message: "방금 다른 주문 검증에서 이 코드가 사용됐어요." });
   }
   const v: OrderVerification = {
-    id, code, naverOrderNo: paid.naverOrderNo.trim(), paidType: paid.type, paidSize: paid.size,
+    id, code, naverOrderNo: orderNo, paidType: paid.type, paidSize: paid.size,
     paidQty: paid.qty, paidAmount: paid.amount, passed, checks, createdAt: now,
+    source, naverProductOrderIds: opts.naverProductOrderIds ?? [],
+    confirmStatus: source === "bridge" ? (passed ? "pending" : "not_needed") : "manual",
+    confirmError: null, resolvedAt: null,
   };
   await store.saveVerification(v);
+  // 통과하면 같은 코드로 남아 있던 처리 대기 건은 해결된 것으로 닫는다
+  if (passed) {
+    for (const p of await store.listPending(200)) if (p.code === code && p.id !== id) await store.resolveVerification(p.id, now);
+  }
   return v;
 }

@@ -1,0 +1,19 @@
+{
+  "name": "naver-bridge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "브릭라이즈 주문 연동 서버: 네이버 커머스 API에서 결제 완료 주문을 가져와 브릭라이즈 서버로 전달하고, 검증을 통과한 주문을 발주확인한다",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "once": "node src/index.js --once",
+    "check": "node src/index.js --check",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "2.4.3"
+  }
+}

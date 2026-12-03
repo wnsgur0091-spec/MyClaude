@@ -8,6 +8,7 @@ export class MemoryStore implements Store {
   codes = new Map<string, OrderCode>();
   verifications: OrderVerification[] = [];
   quota = new Map<string, number>();
+  state = new Map<string, { value: unknown; updatedAt: Date }>();
 
   async saveConsent(c: ConsentRecord) { this.consents.push(c); }
   async getLatestConsent(deviceId: string) {
@@ -46,6 +47,30 @@ export class MemoryStore implements Store {
     return [...this.verifications].sort((a, b) => +b.createdAt - +a.createdAt).slice(0, limit);
   }
   async getVerification(id: string) { return this.verifications.find((v) => v.id === id) ?? null; }
+  async findBridgeVerification(naverOrderNo: string) {
+    return this.verifications.find((v) => v.source === "bridge" && v.naverOrderNo === naverOrderNo) ?? null;
+  }
+  async updateConfirm(id: string, status: OrderVerification["confirmStatus"], error: string | null) {
+    const v = this.verifications.find((x) => x.id === id);
+    if (v) { v.confirmStatus = status; v.confirmError = error; }
+  }
+  async resolveVerification(id: string, at: Date) {
+    const v = this.verifications.find((x) => x.id === id);
+    if (!v || v.resolvedAt) return false;
+    v.resolvedAt = at;
+    return true;
+  }
+  async listPending(limit: number) {
+    return this.verifications
+      .filter((v) => !v.resolvedAt && (!v.passed || v.confirmStatus === "failed"))
+      .sort((a, b) => +b.createdAt - +a.createdAt).slice(0, limit);
+  }
+  async countVerificationsSince(since: Date) { return this.verifications.filter((v) => v.createdAt >= since).length; }
+  async getState<T>(key: string) {
+    const s = this.state.get(key);
+    return s ? { value: s.value as T, updatedAt: s.updatedAt } : null;
+  }
+  async setState(key: string, value: unknown) { this.state.set(key, { value, updatedAt: new Date() }); }
   async getQuotaCounts(keys: string[], day: string) {
     return Object.fromEntries(keys.map((k) => [k, this.quota.get(`${day}|${k}`) ?? 0]));
   }

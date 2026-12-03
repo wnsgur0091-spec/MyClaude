@@ -123,3 +123,11 @@ table.list td.num,table.list th.num{text-align:right}
 @media print{body{background:#fff}.admin-bar,.no-print{display:none!important}.panel{border:0}}
 .field-hint{font-size:12.5px;color:var(--ink-3)}
 .field-hint.diff{color:var(--bad);font-weight:700}
+.dash{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}
+@media (max-width:860px){.dash{grid-template-columns:minmax(0,1fr)}}
+.stat-card{gap:4px}
+.stat-card b{font-size:26px;font-variant-numeric:tabular-nums}
+.stat-card.ok{border-color:var(--ok)}
+.stat-card.bad{border-color:var(--bad);background:var(--bad-soft)}
+.grid-verify{grid-template-columns:minmax(0,400px) minmax(0,1fr)}
+@media (max-width:860px){.grid-verify{grid-template-columns:minmax(0,1fr)}}
