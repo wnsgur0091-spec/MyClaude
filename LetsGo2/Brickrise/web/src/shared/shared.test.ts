@@ -22,7 +22,8 @@ describe("주문 코드", () => {
 describe("가격", () => {
   it("기본 제작비 + ceil(블럭 수 / 10) × 150원 + 배송비", () => {
     expect(calcPrice("solid", 10, 298)).toEqual({ base: 19900, blockCount: 298, blockQty: 30, blocks: 4500, productTotal: 24400, shipping: 3000, total: 27400 });
-    expect(calcPrice("flat", 10, 59).total).toBe(18800); // 14,900 + 150 × 6 + 3,000
+    expect(calcPrice("flat", 10, 59).total).toBe(23800); // 19,900 + 150 × 6 + 3,000
+    expect(calcPrice("flat", 15, 100).base).toBe(calcPrice("solid", 15, 100).base); // 평면 = 입체 기본 제작비
     expect(calcPrice("flat", 5, 30).blockQty).toBe(3);
   });
 });
