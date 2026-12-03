@@ -1,0 +1,131 @@
+import "server-only";
+import { parseSize, parseShape, type ShapeType, type SizeCm } from "@/shared/options";
+import { CODE_CHARS } from "@/shared/orderCode";
+import { getStore, type OrderVerification } from "./db";
+import { verifyOrder, type PaidInfo } from "./orderCodes";
+import { newId } from "./ids";
+
+/**
+ * 주문 연동 서버(naver-bridge)와 주고받는 형식.
+ * naver-bridge는 커머스 API 응답을 거의 그대로 넘기고, 브릭라이즈 규칙(옵션 이름, 추가상품, 주문 코드)은 여기서 해석한다.
+ */
+export type BridgeItem = {
+  productOrderId: string;
+  productName?: string;
+  /** 상품 옵션 문구. 선택형·직접입력형 옵션이 함께 들어 있음 (예: "형태·크기: 평면 10cm / 주문 코드: BR-2D10-K7Q2") */
+  productOption?: string;
+  /** 일반/추가 상품 구분 */
+  productClass?: string;
+  quantity?: number;
+  /** 할인 적용 전 주문 금액 */
+  totalProductAmount?: number;
+  /** 할인 적용 후 결제 금액 */
+  totalPaymentAmount?: number;
+  deliveryFeeAmount?: number;
+  shippingMemo?: string;
+  placeOrderStatus?: string;
+};
+export type BridgeOrder = { orderId: string; paidAt?: string; items: BridgeItem[] };
+
+export type BridgeDecision = {
+  orderId: string;
+  verificationId: string;
+  passed: boolean;
+  /** 발주확인할 상품주문번호 (통과했고 아직 발주확인 전일 때만) */
+  confirmProductOrderIds: string[];
+  /** 불일치·오류 사유 (관리자 화면 처리 대기에 표시) */
+  reason: string | null;
+};
+
+const ADDON_NAME = "블럭 10개";
+const CODE_RE = new RegExp(`BR-(?:2D|3D)(?:05|10|15)-[${CODE_CHARS}]{4}`, "i");
+const OPTION_RE = /(평면|입체)\s*(5|10|15)\s*cm/;
+
+const isAddon = (it: BridgeItem) => (it.productName ?? "").includes(ADDON_NAME) || /추가/.test(it.productClass ?? "");
+
+/** 네이버 주문 1건(같은 orderId의 상품주문들) → 주문 검증 입력값 */
+export function parseBridgeOrder(o: BridgeOrder): { paid: PaidInfo | null; reason: string | null; productOrderIds: string[] } {
+  const productOrderIds = o.items.map((i) => i.productOrderId);
+  const main = o.items.find((i) => !isAddon(i));
+  const texts = o.items.flatMap((i) => [i.productOption ?? "", i.shippingMemo ?? ""]);
+  const code = texts.map((t) => CODE_RE.exec(t)?.[0]).find(Boolean)?.toUpperCase() ?? "";
+
+  const opt = OPTION_RE.exec(main?.productOption ?? "");
+  const type: ShapeType | null = opt ? parseShape(opt[1] === "평면" ? "flat" : "solid") : null;
+  const size: SizeCm | null = opt ? parseSize(opt[2]) : null;
+  if (!main) return { paid: null, reason: "본 상품(형태·크기 옵션)이 없는 주문", productOrderIds };
+  if (!type || !size) return { paid: null, reason: `옵션을 읽지 못함: "${main.productOption ?? ""}"`, productOrderIds };
+
+  const qty = o.items.filter(isAddon).reduce((n, i) => n + (i.quantity ?? 0), 0);
+  // 할인 전 금액 기준 (네이버 쿠폰 등 할인은 판매가 검증과 무관). 배송비는 묶음당 한 번
+  const goods = o.items.reduce((n, i) => n + (i.totalProductAmount ?? i.totalPaymentAmount ?? 0), 0);
+  const delivery = Math.max(0, ...o.items.map((i) => i.deliveryFeeAmount ?? 0));
+  return { paid: { code, naverOrderNo: o.orderId, type, size, qty, amount: goods + delivery }, reason: null, productOrderIds };
+}
+
+/** 옵션을 읽지 못한 주문: 검증 없이 처리 대기로 남긴다 */
+async function saveUnreadable(o: BridgeOrder, productOrderIds: string[], reason: string): Promise<OrderVerification> {
+  const v: OrderVerification = {
+    id: newId(), code: o.items.map((i) => CODE_RE.exec(`${i.productOption ?? ""} ${i.shippingMemo ?? ""}`)?.[0]).find(Boolean)?.toUpperCase() ?? "",
+    naverOrderNo: o.orderId, paidType: "flat", paidSize: 10, paidQty: 0, paidAmount: 0, passed: false,
+    checks: [{ key: "opt", ok: false, title: "주문 내용 해석 실패", message: `${reason}. 판매자센터에서 주문을 확인해 수동으로 검증해 주세요.` }],
+    createdAt: new Date(), source: "bridge", naverProductOrderIds: productOrderIds, confirmStatus: "not_needed", confirmError: null, resolvedAt: null,
+  };
+  await getStore().saveVerification(v);
+  return v;
+}
+
+const reasonOf = (v: OrderVerification) => (v.passed ? null : v.checks.find((c) => !c.ok)?.title ?? "불일치");
+
+/** 주문 연동 서버가 보낸 주문들을 검증하고, 발주확인할 상품주문번호를 돌려준다. 같은 주문을 다시 보내도 안전 */
+export async function processBridgeOrders(orders: BridgeOrder[]): Promise<BridgeDecision[]> {
+  const store = getStore();
+  const out: BridgeDecision[] = [];
+  for (const o of orders) {
+    const prev = await store.findBridgeVerification(o.orderId);
+    if (prev) {
+      out.push({
+        orderId: o.orderId, verificationId: prev.id, passed: prev.passed,
+        confirmProductOrderIds: prev.passed && (prev.confirmStatus === "pending" || prev.confirmStatus === "failed") ? prev.naverProductOrderIds : [],
+        reason: reasonOf(prev),
+      });
+      continue;
+    }
+    const { paid, reason, productOrderIds } = parseBridgeOrder(o);
+    const v = paid
+      ? await verifyOrder(paid, { source: "bridge", naverProductOrderIds: productOrderIds })
+      : await saveUnreadable(o, productOrderIds, reason ?? "주문 내용을 읽지 못함");
+    out.push({
+      orderId: o.orderId, verificationId: v.id, passed: v.passed,
+      confirmProductOrderIds: v.passed && v.confirmStatus === "pending" ? v.naverProductOrderIds : [],
+      reason: reason ?? reasonOf(v),
+    });
+  }
+  return out;
+}
+
+export type ConfirmReport = { verificationId: string; ok: boolean; error?: string | null };
+
+/** 주문 연동 서버의 발주확인 결과 기록 */
+export async function recordConfirmations(reports: ConfirmReport[]) {
+  const store = getStore();
+  for (const r of reports) await store.updateConfirm(r.verificationId, r.ok ? "confirmed" : "failed", r.ok ? null : (r.error ?? "발주확인 실패"));
+}
+
+export type BridgeHeartbeat = { ok: boolean; ordersSeen?: number; polledTo?: string; error?: string | null; version?: string };
+export const BRIDGE_STATE_KEY = "naver-bridge";
+
+/** 주문 연동 서버가 조회를 마칠 때마다 보내는 신호 (관리자 화면 '마지막 동기화') */
+export async function recordHeartbeat(h: BridgeHeartbeat) {
+  const store = getStore();
+  const prev = await store.getState<{ lastOkAt?: string }>(BRIDGE_STATE_KEY);
+  const now = new Date().toISOString();
+  await store.setState(BRIDGE_STATE_KEY, {
+    lastSeenAt: now,
+    lastOkAt: h.ok ? now : prev?.value.lastOkAt ?? null,
+    lastError: h.ok ? null : (h.error ?? "알 수 없는 오류"),
+    ordersSeen: h.ordersSeen ?? 0,
+    polledTo: h.polledTo ?? null,
+    version: h.version ?? null,
+  });
+}

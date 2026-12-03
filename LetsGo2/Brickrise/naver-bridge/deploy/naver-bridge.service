@@ -1,0 +1,17 @@
+# /etc/systemd/system/naver-bridge.service
+# 설치: sudo cp deploy/naver-bridge.service /etc/systemd/system/ && sudo systemctl enable --now naver-bridge
+[Unit]
+Description=Brickrise naver-bridge (주문 연동 서버)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=bridge
+WorkingDirectory=/opt/naver-bridge
+EnvironmentFile=/opt/naver-bridge/.env
+ExecStart=/usr/bin/node src/index.js
+Restart=always
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

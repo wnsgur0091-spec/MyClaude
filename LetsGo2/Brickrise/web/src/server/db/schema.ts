@@ -64,6 +64,22 @@ CREATE TABLE IF NOT EXISTS order_verifications (
   created_at      timestamptz NOT NULL DEFAULT now()
 );
 
+-- 자동 연동(2026-12 추가): 출처, 네이버 상품주문번호, 발주확인 상태, 처리 대기 해결 시각
+ALTER TABLE order_verifications ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'manual';
+ALTER TABLE order_verifications ADD COLUMN IF NOT EXISTS naver_product_order_ids jsonb NOT NULL DEFAULT '[]';
+ALTER TABLE order_verifications ADD COLUMN IF NOT EXISTS confirm_status text NOT NULL DEFAULT 'manual';
+ALTER TABLE order_verifications ADD COLUMN IF NOT EXISTS confirm_error text;
+ALTER TABLE order_verifications ADD COLUMN IF NOT EXISTS resolved_at timestamptz;
+CREATE INDEX IF NOT EXISTS order_verifications_bridge_idx ON order_verifications (source, naver_order_no);
+CREATE INDEX IF NOT EXISTS order_verifications_created_idx ON order_verifications (created_at DESC);
+
+-- 작은 상태 값 (주문 연동 서버 마지막 동기화 등)
+CREATE TABLE IF NOT EXISTS app_state (
+  key         text PRIMARY KEY,
+  value       jsonb NOT NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
 -- 하루 무료 횟수 카운터 (하루 지나면 지워도 되는 값)
 CREATE TABLE IF NOT EXISTS quota_counters (
   day    date NOT NULL,

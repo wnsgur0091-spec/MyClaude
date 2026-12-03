@@ -1,18 +1,97 @@
 import Link from "next/link";
 import { VerifyForm } from "@/components/admin/VerifyForm";
+import { ResolveButton } from "@/components/admin/ResolveButton";
+import { BRIDGE_STATE_KEY } from "@/server/bridge";
+import type { OrderVerification } from "@/server/db";
 import { getStore, paymentTotal } from "@/server/db";
 import { optionLabel } from "@/shared/options";
 import { won } from "@/shared/pricing";
 
 const fmt = (d: Date) => d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
 
+/** 서울 기준 오늘 0시 */
+function startOfTodayKst(now = new Date()) {
+  const kst = new Date(now.getTime() + 9 * 3600_000);
+  return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - 9 * 3600_000);
+}
+const STALE_MIN = 30;
+
+type BridgeState = { lastSeenAt?: string; lastOkAt?: string | null; lastError?: string | null; ordersSeen?: number };
+
+const sourceBadge = (v: OrderVerification) => (v.source === "bridge" ? <span className="badge">자동</span> : <span className="badge">수동</span>);
+function confirmBadge(v: OrderVerification) {
+  switch (v.confirmStatus) {
+    case "confirmed": return <span className="badge ok">발주확인 완료</span>;
+    case "pending": return <span className="badge wait">발주확인 대기</span>;
+    case "failed": return <span className="badge bad">발주확인 실패</span>;
+    case "not_needed": return <span className="badge">발주확인 안 함</span>;
+    default: return v.passed ? <span className="badge wait">판매자센터에서 직접</span> : <span className="badge">-</span>;
+  }
+}
+
 export default async function AdminHome() {
   const store = getStore();
-  const [codes, verifications] = await Promise.all([store.listOrderCodes(50), store.listVerifications(50)]);
   const now = new Date();
+  const [codes, verifications, pending, todayCount, bridge] = await Promise.all([
+    store.listOrderCodes(50), store.listVerifications(50), store.listPending(50),
+    store.countVerificationsSince(startOfTodayKst(now)), store.getState<BridgeState>(BRIDGE_STATE_KEY),
+  ]);
+  const last = bridge?.value.lastSeenAt ? new Date(bridge.value.lastSeenAt) : null;
+  const minsAgo = last ? Math.floor((+now - +last) / 60000) : null;
+  const syncBad = minsAgo === null || minsAgo > STALE_MIN || !!bridge?.value.lastError;
   return (
     <>
-      <div className="grid2">
+      <div className="dash">
+        <section className={`panel stat-card ${syncBad ? "bad" : "ok"}`}>
+          <div className="label">주문 연동 서버 마지막 동기화</div>
+          <b>{minsAgo === null ? "기록 없음" : minsAgo < 1 ? "방금" : `${minsAgo}분 전`}</b>
+          <span className="small">
+            {minsAgo === null ? "naver-bridge가 아직 연결되지 않았어요. 연결 전에는 수동 검증으로 처리해 주세요."
+              : bridge?.value.lastError ? `오류: ${bridge.value.lastError}`
+              : minsAgo > STALE_MIN ? `${STALE_MIN}분 넘게 신호가 없어요. 서버 상태를 확인하고, 그동안 판매자센터 주문을 수동으로 검증해 주세요.`
+              : `정상 · ${last!.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`}
+          </span>
+        </section>
+        <section className={`panel stat-card ${pending.length ? "bad" : "ok"}`}>
+          <div className="label">처리 대기</div>
+          <b>{pending.length}건</b>
+          <span className="small">{pending.length ? "불일치·코드 없음·발주확인 실패. 아래 목록에서 처리해 주세요." : "처리할 주문이 없어요."}</span>
+        </section>
+        <section className="panel stat-card">
+          <div className="label">오늘 검증한 주문</div>
+          <b>{todayCount}건</b>
+          <span className="small">판매자센터의 오늘 신규 주문 수와 같은지 비교해 주세요.</span>
+        </section>
+      </div>
+      {pending.length > 0 && (
+        <section className="panel">
+          <h2>처리 대기</h2>
+          <div className="table-wrap">
+            <table className="list">
+              <thead><tr><th>시각</th><th>출처</th><th>네이버 주문번호</th><th>코드</th><th>문제</th><th>안내</th><th></th></tr></thead>
+              <tbody>
+                {pending.map((v) => {
+                  const bad = v.checks.find((c) => !c.ok);
+                  const title = v.confirmStatus === "failed" ? "발주확인 실패" : bad?.title ?? "불일치";
+                  const msg = v.confirmStatus === "failed" ? `${v.confirmError ?? ""} 판매자센터에서 직접 발주확인해 주세요.` : bad?.message ?? "";
+                  return (
+                    <tr key={v.id}>
+                      <td>{fmt(v.createdAt)}</td>
+                      <td>{sourceBadge(v)}</td>
+                      <td className="mono">{v.naverOrderNo || "-"}</td>
+                      <td className="mono">{v.code || "-"}</td>
+                      <td><span className="badge bad">{title}</span></td>
+                      <td style={{ whiteSpace: "normal", minWidth: 260 }} className="small">{msg}</td>
+                      <td><ResolveButton id={v.id} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+      <div className="grid2 grid-verify">
         <section className="panel">
           <h2>주문 검증</h2>
           <p className="small" style={{ margin: 0 }}>판매자센터의 주문 정보를 입력하면 코드·옵션·수량·금액을 차례로 대조합니다. 모두 맞으면 코드가 사용 처리됩니다.</p>
@@ -23,16 +102,18 @@ export default async function AdminHome() {
           {verifications.length === 0 ? <p className="small">아직 없어요.</p> : (
             <div className="table-wrap">
               <table className="list">
-                <thead><tr><th>시각</th><th>네이버 주문번호</th><th>코드</th><th>결과</th><th></th></tr></thead>
+                <thead><tr><th>시각</th><th>출처</th><th>네이버 주문번호</th><th>코드</th><th>결과</th><th>발주확인</th><th></th></tr></thead>
                 <tbody>
                   {verifications.map((v) => {
                     const bad = v.checks.find((c) => !c.ok);
                     return (
                       <tr key={v.id}>
                         <td>{fmt(v.createdAt)}</td>
+                        <td>{sourceBadge(v)}</td>
                         <td className="mono">{v.naverOrderNo || "-"}</td>
                         <td className="mono">{v.code || "-"}</td>
                         <td>{v.passed ? <span className="badge ok">통과</span> : <span className="badge bad">{bad?.title ?? "불일치"}</span>}</td>
+                        <td>{confirmBadge(v)}</td>
                         <td>{v.passed && <Link href={`/admin/orders/${encodeURIComponent(v.code)}`}>보기</Link>}</td>
                       </tr>
                     );

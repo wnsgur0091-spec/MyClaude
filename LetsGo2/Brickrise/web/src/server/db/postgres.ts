@@ -79,8 +79,10 @@ export class PostgresStore implements Store {
 
   async saveVerification(v: OrderVerification) {
     const sql = await this.q();
-    await sql`INSERT INTO order_verifications (id, code, naver_order_no, paid_shape, paid_size_cm, paid_qty, paid_amount, passed, checks, created_at)
-      VALUES (${v.id}, ${v.code}, ${v.naverOrderNo}, ${v.paidType}, ${v.paidSize}, ${v.paidQty}, ${v.paidAmount}, ${v.passed}, ${sql.json(v.checks)}, ${v.createdAt})`;
+    await sql`INSERT INTO order_verifications (id, code, naver_order_no, paid_shape, paid_size_cm, paid_qty, paid_amount, passed, checks, created_at,
+        source, naver_product_order_ids, confirm_status, confirm_error, resolved_at)
+      VALUES (${v.id}, ${v.code}, ${v.naverOrderNo}, ${v.paidType}, ${v.paidSize}, ${v.paidQty}, ${v.paidAmount}, ${v.passed}, ${sql.json(v.checks)}, ${v.createdAt},
+        ${v.source}, ${sql.json(v.naverProductOrderIds)}, ${v.confirmStatus}, ${v.confirmError}, ${v.resolvedAt})`;
   }
   async listVerifications(limit: number) {
     const sql = await this.q();
@@ -92,6 +94,44 @@ export class PostgresStore implements Store {
     const sql = await this.q();
     const [r] = await sql`SELECT * FROM order_verifications WHERE id = ${id}`;
     return r ? toVerification(r) : null;
+  }
+
+  async findBridgeVerification(naverOrderNo: string) {
+    const sql = await this.q();
+    const [r] = await sql`SELECT * FROM order_verifications WHERE source = 'bridge' AND naver_order_no = ${naverOrderNo}
+      ORDER BY created_at DESC LIMIT 1`;
+    return r ? toVerification(r) : null;
+  }
+  async updateConfirm(id: string, status: OrderVerification["confirmStatus"], error: string | null) {
+    if (!isUuid(id)) return;
+    const sql = await this.q();
+    await sql`UPDATE order_verifications SET confirm_status = ${status}, confirm_error = ${error} WHERE id = ${id}`;
+  }
+  async resolveVerification(id: string, at: Date) {
+    if (!isUuid(id)) return false;
+    const sql = await this.q();
+    const rows = await sql`UPDATE order_verifications SET resolved_at = ${at} WHERE id = ${id} AND resolved_at IS NULL RETURNING id`;
+    return rows.length === 1;
+  }
+  async listPending(limit: number) {
+    const sql = await this.q();
+    return (await sql`SELECT * FROM order_verifications WHERE resolved_at IS NULL AND (passed = false OR confirm_status = 'failed')
+      ORDER BY created_at DESC LIMIT ${limit}`).map(toVerification);
+  }
+  async countVerificationsSince(since: Date) {
+    const sql = await this.q();
+    const [r] = await sql`SELECT count(*)::int AS n FROM order_verifications WHERE created_at >= ${since}`;
+    return r.n as number;
+  }
+  async getState<T>(key: string) {
+    const sql = await this.q();
+    const [r] = await sql`SELECT value, updated_at FROM app_state WHERE key = ${key}`;
+    return r ? { value: r.value as T, updatedAt: new Date(r.updated_at) } : null;
+  }
+  async setState(key: string, value: unknown) {
+    const sql = await this.q();
+    await sql`INSERT INTO app_state (key, value, updated_at) VALUES (${key}, ${sql.json(value as any)}, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
   }
 
   async getQuotaCounts(keys: string[], day: string) {
@@ -129,4 +169,6 @@ const toCode = (r: Row): OrderCode => ({
 const toVerification = (r: Row): OrderVerification => ({
   id: r.id, code: r.code, naverOrderNo: r.naver_order_no, paidType: r.paid_shape, paidSize: r.paid_size_cm,
   paidQty: r.paid_qty, paidAmount: r.paid_amount, passed: r.passed, checks: r.checks, createdAt: new Date(r.created_at),
+  source: r.source ?? "manual", naverProductOrderIds: r.naver_product_order_ids ?? [], confirmStatus: r.confirm_status ?? "manual",
+  confirmError: r.confirm_error ?? null, resolvedAt: r.resolved_at ? new Date(r.resolved_at) : null,
 });
