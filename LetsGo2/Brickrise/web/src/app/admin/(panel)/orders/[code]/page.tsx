@@ -47,7 +47,7 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
           <div><div className="label">블럭 수</div>{oc.blockCount.toLocaleString()}개 ({counts.length}색)</div>
           <div><div className="label">피킹 합계 (여분 포함)</div>{totalPick.toLocaleString()}개{w ? ` · 약 ${Math.round(totalPick * w).toLocaleString()}g` : ""}</div>
           <div><div className="label">결제 금액</div>{won(paymentTotal(oc))} <span className="small">(배송비 {won(oc.shippingFee)} 포함)</span></div>
-          <div><div className="label">상태</div>{ship ? ship.label : oc.usedAt ? "주문 확인됨 (발송 전)" : "결제 대기 (검증 전)"}</div>
+          <div><div className="label">상태</div>{cancelNote ? (cancelNote.startsWith("취소·환불") ? "취소됨" : "취소 요청") : ship ? ship.label : oc.usedAt ? "주문 확인됨 (발송 전)" : "결제 대기 (검증 전)"}</div>
         </div>
         {ship && <div className="notice ok">{ship.label}{ship.at ? ` · ${kst(ship.at)}` : ""} · {ship.carrier} {ship.tracking ?? ""}</div>}
         {cancelNote && <div className="notice warn" style={{ fontSize: 16, fontWeight: 700 }}>{cancelNote}</div>}
