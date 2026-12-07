@@ -1,6 +1,6 @@
 # naver-bridge (주문 연동 서버)
 
-네이버 스마트스토어의 결제 완료 주문을 브릭라이즈로 가져오고, 브릭라이즈 검증을 통과한 주문을 자동으로 **발주확인**하는 작은 서버입니다.
+네이버 스마트스토어의 결제 완료 주문을 브릭라이즈로 가져오고, 브릭라이즈 검증을 통과한 주문을 자동으로 **발주확인**하는 작은 서버입니다. 취소·반품 요청도 브릭라이즈 환불 규칙대로 처리합니다. 서버는 **네이버 클라우드 플랫폼**에 둡니다 (2026-12 결정).
 
 네이버 커머스 API는 커머스API센터에 등록한 **국내 고정 IP**에서만 호출할 수 있습니다. 브릭라이즈 사이트(Vercel)는 IP가 바뀌어서 직접 호출할 수 없기 때문에, 네이버와 통신하는 일만 이 서버가 맡습니다. 주문 코드 저장, 4단계 검증, 관리자 화면은 브릭라이즈 서버에 그대로 있습니다.
 
@@ -9,9 +9,9 @@
 네이버 ←(발주확인)───── naver-bridge ←(발주확인할 상품주문번호)─ 브릭라이즈 서버
 ```
 
-## 하는 일 (5분마다)
+## 하는 일 (1분마다)
 
-1. `last-changed-statuses`로 지난 조회 이후 **결제 완료(PAYED)** 상품주문을 찾습니다. 조회 범위를 10분씩 겹쳐서 빠지는 주문이 없게 합니다.
+1. `last-changed-statuses`로 지난 조회 이후 바뀐 상품주문(결제 완료, 취소·반품·교환 요청·완료)을 찾습니다. 조회 범위를 10분씩 겹쳐서 빠지는 주문이 없게 합니다.
 2. `product-orders/query`로 주문 상세(옵션 문구, 추가상품 수량, 금액, 배송 메모)를 받아 주문번호별로 묶습니다.
 3. 브릭라이즈 `POST /api/bridge/orders`로 보냅니다. 브릭라이즈가 주문 코드를 찾아 검증하고, 같은 주문은 다시 와도 한 번만 처리합니다.
 4. 통과한 주문만 `product-orders/confirm`으로 **발주확인**합니다(최대 30건씩). 고객 주문 상태가 "상품준비중"으로 바뀝니다. 판매자센터에서 이미 발주확인한 건은 건너뜁니다.
@@ -19,63 +19,111 @@
 
 불일치(옵션·수량·금액, 코드 없음)는 발주확인하지 않고 관리자 화면의 **처리 대기**에 올라갑니다.
 
+### 취소·반품 (브릭라이즈 환불 규칙)
+
+| 요청 | 시점 | 처리 |
+|---|---|---|
+| 취소 요청 | 택배 발송 전 (결제 완료·상품준비중) | **자동 승인** → 네이버가 전액 환불. 작업지시서에 "작업하지 마세요" 표시 |
+| 반품 요청, 단순 변심 사유 | 택배 발송 후 | **자동 거부** (맞춤 제작 상품 안내 문구를 거부 사유로 보냄) |
+| 반품 요청, 파손·누락·오배송 등 | 택배 발송 후 | 관리자 화면 처리 대기 → 톡톡으로 확인 후 판매자센터에서 처리 |
+| 교환 요청, 발송 후 들어온 취소 요청 | - | 관리자 화면 처리 대기 |
+
+사용한 API: 취소 요청 승인 `POST /v1/pay-order/seller/product-orders/{상품주문번호}/claim/cancel/approve`, 반품 거부 `POST .../{상품주문번호}/claim/return/reject` (공식 문서 확인).
+
 ## 준비물
 
 | 항목 | 어디서 |
 |---|---|
-| 국내 클라우드 소형 서버 1대 (서울 리전, 고정 공인 IP) | 예: 네이버 클라우드 플랫폼, AWS Lightsail 서울. Ubuntu 22.04 이상, 가장 작은 사양으로 충분 |
+| 네이버 클라우드 서버 1대 + 공인 IP 1개 | 네이버 클라우드 플랫폼 콘솔. 가장 작은 사양으로 충분. 공인 IP는 월 약 4,032원, 서버 요금은 사양별 공식 요금표 확인. 신규 가입 크레딧(최대 30만 원)으로 테스트 기간 충당 |
 | 커머스 API 애플리케이션 ID·시크릿 | 커머스API센터 → 내 스토어 애플리케이션 등록 (스토어 통합매니저 계정) |
-| `BRIDGE_SECRET` | 길고 무작위인 문자열. 이 서버의 `.env`와 Vercel 환경변수에 **같은 값**으로 넣음 |
+| `BRIDGE_SECRET` | 24자 이상 무작위 문자열. 이 서버의 `.env`와 Vercel 환경변수에 **같은 값**으로 넣음 |
 
-## 설치
+## 네이버 클라우드에 설치
 
-1. 서버의 공인 IP를 확인합니다.
+콘솔 메뉴 이름은 화면 개편에 따라 조금 다를 수 있습니다. 공식 가이드: [Server 생성 (VPC)](https://guide.ncloud-docs.com/docs/server-create-vpc).
+
+1. **가입·결제 수단 등록:** [네이버 클라우드 플랫폼](https://www.ncloud.com)에 가입하고 결제 수단을 등록합니다. 신규 가입 크레딧이 있는지 확인합니다.
+2. **VPC·Subnet:** 콘솔 → VPC에서 VPC 1개와 **Public Subnet** 1개(Internet Gateway 연결)를 만듭니다. 공인 IP는 Public Subnet의 서버에만 붙일 수 있습니다.
+3. **서버 생성:** 콘솔 → Server → 서버 생성
+   - 리전: 한국 / 이미지: Ubuntu (22.04 이상) / 사양: 가장 작은 것
+   - 위에서 만든 VPC와 **Public Subnet** 선택
+   - 인증키: 새로 만들어 `.pem` 파일을 안전한 곳에 보관 (관리자 비밀번호 확인에 필요)
+   - ACG(방화벽): 들어오는 연결은 **SSH(22번 포트)를 관리자 PC의 IP에서만** 허용. 나가는 연결은 기본값(전체 허용) 유지
+4. **공인 IP:** 콘솔 → Server → Public IP → 공인 IP 신청 → 방금 만든 서버에 할당. 이 IP가 **커머스API센터에 등록할 IP**입니다. 서버를 지워도 IP는 남아 있으니, 서버를 새로 만들면 같은 IP를 다시 할당합니다.
+5. **접속:** 콘솔 → 서버 선택 → 서버 관리 및 설정 변경 → 관리자 비밀번호 확인(인증키 `.pem` 업로드) → 나온 비밀번호로 접속합니다.
+
+```bash
+ssh root@<공인 IP>
+```
+
+6. **IP 등록:** 커머스API센터 → 내 스토어 애플리케이션 → 수정 → **API호출 IP**에 4번의 공인 IP를 등록합니다. 서버 안에서 아래 명령으로 나가는 IP가 같은지 확인합니다.
 
 ```bash
 curl -s https://api.ipify.org
 ```
 
-2. 커머스API센터 → 내 스토어 애플리케이션 → 수정 → **API호출 IP**에 위 IP를 등록합니다.
-3. Node.js 20 이상을 설치하고 코드를 `/opt/naver-bridge`에 둡니다.
+7. **Node.js 20 설치:**
 
 ```bash
-sudo useradd --system --home /opt/naver-bridge bridge
-sudo mkdir -p /opt/naver-bridge && sudo chown bridge /opt/naver-bridge
+curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs git
+```
+
+8. **코드 받기:** 저장소에서 `LetsGo2/Brickrise/naver-bridge` 폴더만 서버의 `/opt/naver-bridge`로 옮기고 설치합니다.
+
+```bash
+useradd --system --home /opt/naver-bridge bridge
 ```
 
 ```bash
-cd /opt/naver-bridge && npm ci --omit=dev
+git clone --depth 1 https://github.com/wnsgur0091-spec/MyClaude.git /tmp/myclaude && cp -r /tmp/myclaude/LetsGo2/Brickrise/naver-bridge /opt/naver-bridge && rm -rf /tmp/myclaude
 ```
 
-4. `.env.example`을 `.env`로 복사해 값을 채웁니다. 처음에는 `DRY_RUN=1`(발주확인 안 함)로 둡니다.
-5. Vercel 프로젝트 환경변수에 `BRIDGE_SECRET`을 같은 값으로 추가하고 Redeploy합니다.
-6. 연결을 확인합니다. 네이버 토큰 발급과 브릭라이즈 연결이 모두 성공해야 합니다.
+```bash
+cd /opt/naver-bridge && npm ci --omit=dev && chown -R bridge /opt/naver-bridge
+```
+
+9. **설정 (`.env`):** `.env.example`을 `.env`로 복사해 채웁니다.
+
+```bash
+cp .env.example .env && nano .env
+```
+
+   - `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`: 커머스API센터 애플리케이션 값
+   - `BRICKRISE_URL`: 브릭라이즈 사이트 주소
+   - `BRIDGE_SECRET`: 24자 이상 무작위 문자열 (`openssl rand -hex 32`로 만들 수 있음)
+   - `POLL_MINUTES=1`
+   - **`DRY_RUN=1`** (처음엔 발주확인·취소 승인·반품 거부를 하지 않고 조회·검증만)
+10. **Vercel:** 프로젝트 Settings → Environment Variables에 `BRIDGE_SECRET`을 **9번과 같은 값**으로 추가 → Redeploy.
+11. **연결 확인:** 네이버 토큰 발급과 브릭라이즈 연결이 둘 다 성공해야 합니다. 브릭라이즈 관리자 화면 "마지막 동기화"가 "방금"으로 바뀝니다.
 
 ```bash
 npm run check
 ```
 
-7. 한 번 조회해 봅니다. 결과는 브릭라이즈 관리자 화면에서 확인합니다.
+12. **상시 실행 등록:**
 
 ```bash
-npm run once
-```
-
-8. 상시 실행으로 등록합니다.
-
-```bash
-sudo cp deploy/naver-bridge.service /etc/systemd/system/ && sudo systemctl enable --now naver-bridge
+cp deploy/naver-bridge.service /etc/systemd/system/ && systemctl enable --now naver-bridge
 ```
 
 ```bash
 journalctl -u naver-bridge -f
 ```
 
-9. 테스트 주문으로 검증과 발주확인 흐름을 확인한 뒤 `.env`의 `DRY_RUN=0`으로 바꾸고 재시작합니다.
+13. **테스트 후 실제 처리 켜기:** 테스트 결제로 관리자 화면에 "자동" 검증이 뜨는지 확인한 뒤 `.env`를 `DRY_RUN=0`으로 바꾸고 재시작합니다.
 
 ```bash
-sudo systemctl restart naver-bridge
+systemctl restart naver-bridge
 ```
+
+### 설치 후 체크리스트
+
+- [ ] `.env`의 `BRIDGE_SECRET`과 Vercel의 `BRIDGE_SECRET`이 같은 값
+- [ ] 커머스API센터 API호출 IP = 서버 공인 IP
+- [ ] `npm run check` 성공, 관리자 화면 "마지막 동기화" 초록색
+- [ ] 테스트 결제가 관리자 화면에 "자동"으로 검증됨 (`DRY_RUN=1`)
+- [ ] `DRY_RUN=0`으로 바꾼 뒤 테스트 결제가 자동 발주확인되고 고객 화면 "상품준비중"
+- [ ] 테스트 결제 취소 요청이 자동 승인됨
 
 ## 장애 시
 

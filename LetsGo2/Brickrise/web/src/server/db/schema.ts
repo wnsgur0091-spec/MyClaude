@@ -80,6 +80,25 @@ CREATE TABLE IF NOT EXISTS app_state (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- 네이버 클레임(취소·반품·교환 요청). 같은 상품주문의 같은 클레임 상태는 한 번만 (2026-12 추가)
+CREATE TABLE IF NOT EXISTS order_claims (
+  id                uuid PRIMARY KEY,
+  naver_order_no    text NOT NULL,
+  product_order_id  text NOT NULL,
+  claim_type        text NOT NULL,
+  claim_status      text NOT NULL,
+  reason            text,
+  detail            text,
+  action            text NOT NULL,
+  action_status     text NOT NULL,
+  action_error      text,
+  created_at        timestamptz NOT NULL DEFAULT now(),
+  updated_at        timestamptz NOT NULL DEFAULT now(),
+  resolved_at       timestamptz,
+  UNIQUE (product_order_id, claim_status)
+);
+CREATE INDEX IF NOT EXISTS order_claims_order_idx ON order_claims (naver_order_no);
+
 -- 하루 무료 횟수 카운터 (하루 지나면 지워도 되는 값)
 CREATE TABLE IF NOT EXISTS quota_counters (
   day    date NOT NULL,

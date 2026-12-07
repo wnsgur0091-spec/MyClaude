@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NaverClient, sign } from "../src/naver.js";
-import { syncOnce, toBridgeOrders } from "../src/sync.js";
+import { syncOnce, toBridgeClaims, toBridgeOrders } from "../src/sync.js";
 
 test("전자서명: 커머스API 공식 문서 예시 값과 같다", () => {
   assert.equal(
@@ -29,7 +29,7 @@ test("상세 응답을 주문별로 묶고 취소 건은 뺀다", () => {
 function fakes({ results, placeOk = [] } = {}) {
   const calls = { confirm: [], posts: [] };
   const naver = {
-    paidSince: async () => [{ orderId: "O1", productOrderId: "P1" }, { orderId: "O1", productOrderId: "P2" }],
+    changedSince: async () => [{ orderId: "O1", productOrderId: "P1", lastChangedType: "PAYED" }, { orderId: "O1", productOrderId: "P2", lastChangedType: "PAYED" }],
     productOrders: async (ids) => ids.map((id) => detail("O1", id, { placeOrderStatus: placeOk.includes(id) ? "OK" : "NOT_YET" })),
     confirm: async (ids) => { calls.confirm.push(ids); return { success: ids, fail: [] }; },
   };
@@ -73,7 +73,7 @@ test("이미 판매자센터에서 발주확인한 상품주문은 다시 요청
 
 test("조회 범위는 이전 위치보다 10분 겹치고, 24시간씩 나눈다", async () => {
   const ranges = [];
-  const naver = { paidSince: async (from, to) => { ranges.push([from.toISOString(), to.toISOString()]); return []; } };
+  const naver = { changedSince: async (from, to) => { ranges.push([from.toISOString(), to.toISOString()]); return []; } };
   await syncOnce({ naver, brickrise: {}, state: { cursor: "2026-12-08T00:10:00.000Z" }, now: new Date("2026-12-10T00:00:00Z") });
   assert.deepEqual(ranges, [
     ["2026-12-08T00:00:00.000Z", "2026-12-09T00:00:00.000Z"],
@@ -95,7 +95,7 @@ test("NaverClient: 토큰 발급 후 변경 주문을 more로 이어 받고, 발
     }
     assert.equal(init.headers.authorization, "Bearer T");
     if (u.pathname.endsWith("/last-changed-statuses")) {
-      assert.equal(u.searchParams.get("lastChangedType"), "PAYED");
+      assert.equal(u.searchParams.get("lastChangedType"), null); // 결제·클레임 변경을 한 번에 조회
       return u.searchParams.get("moreSequence")
         ? json({ data: { lastChangeStatuses: [{ orderId: "O2", productOrderId: "P2" }] } })
         : json({ data: { lastChangeStatuses: [{ orderId: "O1", productOrderId: "P1" }], more: { moreFrom: "2026-12-10T00:00:00.000+09:00", moreSequence: "9" } } });
@@ -108,10 +108,79 @@ test("NaverClient: 토큰 발급 후 변경 주문을 more로 이어 받고, 발
     throw new Error("unexpected " + u.pathname);
   };
   const c = new NaverClient({ clientId: "aaaabbbbcccc", clientSecret: "$2a$04$abcdefghijklmnopqrstuv", fetchImpl });
-  const paid = await c.paidSince(new Date("2026-12-09T00:00:00Z"), new Date("2026-12-10T00:00:00Z"));
+  const paid = await c.changedSince(new Date("2026-12-09T00:00:00Z"), new Date("2026-12-10T00:00:00Z"));
   assert.deepEqual(paid.map((p) => p.productOrderId), ["P1", "P2"]);
   const r = await c.confirm(Array.from({ length: 45 }, (_, i) => `P${i}`));
   assert.equal(r.success.length, 45);
   assert.equal(seen.filter((s) => s.endsWith("/confirm")).length, 2);
   assert.equal(seen.filter((s) => s.endsWith("/oauth2/token")).length, 1);
+});
+
+test("클레임 상세를 브릭라이즈 형식으로 (currentClaim 우선)", () => {
+  const claims = toBridgeClaims([
+    { order: { orderId: "O1" }, productOrder: { productOrderId: "P1", productOrderStatus: "PAYED", claimType: "CANCEL", claimStatus: "CANCEL_REQUEST" },
+      currentClaim: { cancel: { cancelReason: "SIMPLE_INTENT_CHANGED", cancelDetailedReason: "마음이 바뀜" } } },
+    { order: { orderId: "O2" }, productOrder: { productOrderId: "P2", productOrderStatus: "DELIVERED", claimType: "RETURN", claimStatus: "RETURN_REQUEST" },
+      return: { returnReason: "BROKEN" } },
+    { order: { orderId: "O3" }, productOrder: { productOrderId: "P3", productOrderStatus: "PAYED" } },
+  ]);
+  assert.deepEqual(claims, [
+    { orderId: "O1", productOrderId: "P1", claimType: "CANCEL", claimStatus: "CANCEL_REQUEST", productOrderStatus: "PAYED", reason: "SIMPLE_INTENT_CHANGED", detail: "마음이 바뀜" },
+    { orderId: "O2", productOrderId: "P2", claimType: "RETURN", claimStatus: "RETURN_REQUEST", productOrderStatus: "DELIVERED", reason: "BROKEN", detail: null },
+  ]);
+});
+
+test("취소 요청은 승인, 단순 변심 반품은 거부를 실행하고 결과 보고 (DRY_RUN이면 생략)", async () => {
+  const calls = { approve: [], reject: [], posts: [] };
+  const naver = {
+    changedSince: async () => [{ orderId: "O1", productOrderId: "P1", lastChangedType: "CLAIM_REQUESTED" }, { orderId: "O2", productOrderId: "P2", lastChangedType: "CLAIM_REQUESTED" }],
+    productOrders: async () => [
+      { order: { orderId: "O1" }, productOrder: { productOrderId: "P1", productOrderStatus: "PAYED", claimType: "CANCEL", claimStatus: "CANCEL_REQUEST" } },
+      { order: { orderId: "O2" }, productOrder: { productOrderId: "P2", productOrderStatus: "DELIVERED", claimType: "RETURN", claimStatus: "RETURN_REQUEST" } },
+    ],
+    approveCancel: async (id) => { calls.approve.push(id); return { ok: true, error: null }; },
+    rejectReturn: async (id, reason) => { calls.reject.push([id, reason]); return { ok: false, error: "104417 이미 처리됨" }; },
+  };
+  const brickrise = { post: async (path, body) => {
+    calls.posts.push([path, body]);
+    return path === "/api/bridge/claims"
+      ? { instructions: [{ claimId: "C1", productOrderId: "P1", action: "approve_cancel" }, { claimId: "C2", productOrderId: "P2", action: "reject_return", rejectReason: "맞춤 제작" }] }
+      : { ok: true };
+  } };
+  const r = await syncOnce({ naver, brickrise, state: {} });
+  assert.equal(r.claimsSeen, 2);
+  assert.deepEqual(calls.approve, ["P1"]);
+  assert.deepEqual(calls.reject, [["P2", "맞춤 제작"]]);
+  assert.deepEqual(calls.posts.at(-1), ["/api/bridge/claim-results", { results: [{ claimId: "C1", ok: true, error: null }, { claimId: "C2", ok: false, error: "104417 이미 처리됨" }] }]);
+
+  calls.approve.length = 0; calls.reject.length = 0; calls.posts.length = 0;
+  await syncOnce({ naver, brickrise, state: {}, dryRun: true });
+  assert.deepEqual([calls.approve, calls.reject], [[], []]);
+  assert.equal(calls.posts.length, 1);
+});
+
+test("취소 요청 중인 상품주문은 발주확인 대상에서 빠진다", () => {
+  const orders = toBridgeOrders([
+    { order: { orderId: "O1" }, productOrder: { productOrderId: "P1", productOrderStatus: "PAYED", claimType: "CANCEL", claimStatus: "CANCEL_REQUEST" } },
+  ]);
+  assert.deepEqual(orders, []);
+});
+
+test("NaverClient: 취소 승인·반품 거부 경로와 결과 해석", async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    const u = new URL(url);
+    const json = (data) => ({ ok: true, status: 200, json: async () => data });
+    if (u.pathname.endsWith("/oauth2/token")) return json({ access_token: "T", expires_in: 10800 });
+    seen.push([u.pathname, init.body ? JSON.parse(init.body) : null]);
+    if (u.pathname.endsWith("/claim/cancel/approve")) return json({ data: { successProductOrderIds: ["P1"], failProductOrderInfos: [] } });
+    return json({ data: { successProductOrderIds: [], failProductOrderInfos: [{ productOrderId: "P2", code: "104417", message: "처리 불가" }] } });
+  };
+  const c = new NaverClient({ clientId: "a", clientSecret: "$2a$04$abcdefghijklmnopqrstuv", fetchImpl });
+  assert.deepEqual(await c.approveCancel("P1"), { ok: true, error: null });
+  assert.deepEqual(await c.rejectReturn("P2", "맞춤 제작"), { ok: false, error: "104417 처리 불가" });
+  assert.deepEqual(seen, [
+    ["/external/v1/pay-order/seller/product-orders/P1/claim/cancel/approve", null],
+    ["/external/v1/pay-order/seller/product-orders/P2/claim/return/reject", { rejectReturnReason: "맞춤 제작" }],
+  ]);
 });

@@ -81,6 +81,28 @@ export type VerificationSource = "manual" | "bridge";
  */
 export type ConfirmStatus = "manual" | "pending" | "confirmed" | "failed" | "not_needed";
 
+/**
+ * 네이버 클레임(취소·반품·교환 요청) 기록. 주문 연동 서버가 전달하고, 브릭라이즈 환불 규칙으로 처리 방식을 정한다.
+ * action: approve_cancel(발송 전 취소 자동 승인) / reject_return(발송 후 단순 변심 반품 자동 거부) / manual(관리자 판단) / none(기록만)
+ */
+export type ClaimAction = "approve_cancel" | "reject_return" | "manual" | "none";
+export type ClaimActionStatus = "pending" | "done" | "failed" | "manual" | "info";
+export type OrderClaim = {
+  id: string;
+  naverOrderNo: string;
+  productOrderId: string;
+  claimType: string;
+  claimStatus: string;
+  reason: string | null;
+  detail: string | null;
+  action: ClaimAction;
+  actionStatus: ClaimActionStatus;
+  actionError: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+  resolvedAt: Date | null;
+};
+
 export interface Store {
   saveConsent(c: ConsentRecord): Promise<void>;
   getLatestConsent(deviceId: string): Promise<ConsentRecord | null>;
@@ -107,6 +129,14 @@ export interface Store {
   /** 처리 대기: 불일치·코드 없음(미해결) + 발주확인 실패 */
   listPending(limit: number): Promise<OrderVerification[]>;
   countVerificationsSince(since: Date): Promise<number>;
+
+  /** 같은 상품주문·같은 클레임 상태는 한 번만 저장. 이미 있으면 기존 것을 돌려준다 */
+  upsertClaim(c: OrderClaim): Promise<{ claim: OrderClaim; created: boolean }>;
+  updateClaimAction(id: string, status: ClaimActionStatus, error: string | null): Promise<void>;
+  /** 처리 대기: 관리자 판단이 필요하거나 자동 처리가 실패한 클레임 */
+  listOpenClaims(limit: number): Promise<OrderClaim[]>;
+  resolveClaim(id: string, at: Date): Promise<boolean>;
+  listClaimsForOrder(naverOrderNo: string): Promise<OrderClaim[]>;
 
   /** 작은 상태 값 저장 (주문 연동 서버 마지막 동기화 등) */
   getState<T = unknown>(key: string): Promise<{ value: T; updatedAt: Date } | null>;
