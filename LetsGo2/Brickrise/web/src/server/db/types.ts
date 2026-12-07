@@ -103,6 +103,18 @@ export type OrderClaim = {
   resolvedAt: Date | null;
 };
 
+/** 발송 정보 (판매자센터 송장 등록 → 주문 연동 서버가 전달) */
+export type OrderShipment = {
+  productOrderId: string;
+  naverOrderNo: string;
+  /** 네이버 택배사 코드 (CJGLS 등) */
+  deliveryCompany: string | null;
+  trackingNumber: string | null;
+  sentAt: Date | null;
+  deliveredAt: Date | null;
+  updatedAt: Date;
+};
+
 export interface Store {
   saveConsent(c: ConsentRecord): Promise<void>;
   getLatestConsent(deviceId: string): Promise<ConsentRecord | null>;
@@ -137,6 +149,11 @@ export interface Store {
   listOpenClaims(limit: number): Promise<OrderClaim[]>;
   resolveClaim(id: string, at: Date): Promise<boolean>;
   listClaimsForOrder(naverOrderNo: string): Promise<OrderClaim[]>;
+
+  upsertShipment(s: OrderShipment): Promise<void>;
+  listShipmentsForOrders(naverOrderNos: string[]): Promise<OrderShipment[]>;
+  /** 검증을 통과했는데 cutoff 전에 검증된 뒤로 아직 발송되지 않은 주문 (취소된 주문 제외) */
+  listOverdueDispatch(cutoff: Date, limit: number): Promise<OrderVerification[]>;
 
   /** 작은 상태 값 저장 (주문 연동 서버 마지막 동기화 등) */
   getState<T = unknown>(key: string): Promise<{ value: T; updatedAt: Date } | null>;

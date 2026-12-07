@@ -2,6 +2,7 @@
  * 조회 한 번: 네이버에서 바뀐 주문을 가져와 브릭라이즈로 넘긴다.
  *  - 결제 완료 → 브릭라이즈 검증 → 통과하면 발주확인
  *  - 취소·반품·교환 요청 → 브릭라이즈 환불 규칙 → 발송 전 취소는 승인, 발송 후 단순 변심 반품은 거부, 나머지는 관리자 판단
+ *  - 발송 처리(판매자센터 송장 입력)·구매확정 → 브릭라이즈에 택배사·송장번호 기록 (관리자 화면 "발송 완료")
  *
  *   네이버 ─(결제 완료 주문)→ naver-bridge ─(주문 내용)→ 브릭라이즈 서버: 4단계 검증
  *   네이버 ←(발주확인)─ naver-bridge ←(발주확인할 상품주문번호)─ 브릭라이즈 서버
@@ -61,28 +62,50 @@ export function toBridgeClaims(details) {
   return out;
 }
 
+const SHIP_CHANGES = new Set(["DISPATCHED", "DELIVERING", "DELIVERED", "PURCHASE_DECIDED"]);
+
+/** 커머스 API 상세 응답 → 브릭라이즈 /api/bridge/shipments 형식 (송장이 있는 것만) */
+export function toBridgeShipments(details) {
+  const out = [];
+  for (const d of details) {
+    const po = d.productOrder ?? {}, dl = d.delivery ?? {};
+    if (!po.productOrderId || !dl.trackingNumber) continue;
+    out.push({
+      orderId: d.order?.orderId ?? po.orderId,
+      productOrderId: po.productOrderId,
+      deliveryCompany: dl.deliveryCompany ?? null,
+      trackingNumber: dl.trackingNumber,
+      sendDate: dl.sendDate ?? null,
+      deliveredDate: dl.deliveredDate ?? null,
+    });
+  }
+  return out;
+}
+
 /**
  * @param {{ naver, brickrise, state: { cursor?: string }, now?: Date, dryRun?: boolean, startFrom?: string, log?: Function }} ctx
- * @returns {{ cursor: string, ordersSeen: number, confirmed: number, failed: number, claimsSeen: number }}
+ * @returns {{ cursor: string, ordersSeen: number, confirmed: number, failed: number, claimsSeen: number, shipmentsSeen: number }}
  */
 export async function syncOnce({ naver, brickrise, state, now = new Date(), dryRun = false, startFrom, log = () => {} }) {
   const begin = state.cursor ? new Date(Date.parse(state.cursor) - OVERLAP) : startFrom ? new Date(startFrom) : new Date(+now - DAY);
 
   // 1) 바뀐 상품주문 찾기 (24시간씩 나눠 조회)
-  const paidIds = new Set(), claimIds = new Set();
+  const paidIds = new Set(), claimIds = new Set(), shipIds = new Set();
   for (let from = begin; from < now; from = new Date(Math.min(+now, +from + DAY))) {
     const to = new Date(Math.min(+now, +from + DAY));
     for (const s of await naver.changedSince(from, to)) {
       if (s.lastChangedType === "PAYED") paidIds.add(s.productOrderId);
       else if (CLAIM_CHANGES.has(s.lastChangedType)) claimIds.add(s.productOrderId);
+      else if (SHIP_CHANGES.has(s.lastChangedType)) shipIds.add(s.productOrderId);
     }
   }
-  if (paidIds.size === 0 && claimIds.size === 0) return { cursor: now.toISOString(), ordersSeen: 0, confirmed: 0, failed: 0, claimsSeen: 0 };
+  if (paidIds.size === 0 && claimIds.size === 0 && shipIds.size === 0) return { cursor: now.toISOString(), ordersSeen: 0, confirmed: 0, failed: 0, claimsSeen: 0, shipmentsSeen: 0 };
 
-  // 2) 상세 조회 (결제·클레임 한 번에)
-  const details = await naver.productOrders([...new Set([...paidIds, ...claimIds])]);
+  // 2) 상세 조회 (결제·클레임·발송 한 번에)
+  const details = await naver.productOrders([...new Set([...paidIds, ...claimIds, ...shipIds])]);
   const orders = toBridgeOrders(details.filter((d) => paidIds.has(d.productOrder?.productOrderId)));
   const claims = toBridgeClaims(details.filter((d) => claimIds.has(d.productOrder?.productOrderId)));
+  const shipments = toBridgeShipments(details.filter((d) => shipIds.has(d.productOrder?.productOrderId)));
 
   // 3) 결제 완료 → 브릭라이즈 검증 → 통과한 주문 발주확인
   let confirmed = 0, failed = 0;
@@ -124,5 +147,11 @@ export async function syncOnce({ naver, brickrise, state, now = new Date(), dryR
     if (results.length) await brickrise.post("/api/bridge/claim-results", { results });
   }
 
-  return { cursor: now.toISOString(), ordersSeen: orders.length, confirmed, failed, claimsSeen: claims.length };
+  // 5) 발송 처리 → 브릭라이즈에 송장 기록 (네이버에는 아무것도 보내지 않으므로 DRY_RUN과 무관)
+  if (shipments.length) {
+    log(`발송·배송 변경 ${shipments.length}건`);
+    await brickrise.post("/api/bridge/shipments", { shipments });
+  }
+
+  return { cursor: now.toISOString(), ordersSeen: orders.length, confirmed, failed, claimsSeen: claims.length, shipmentsSeen: shipments.length };
 }

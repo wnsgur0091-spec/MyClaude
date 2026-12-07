@@ -29,7 +29,7 @@ async function tick() {
   try {
     const r = await syncOnce({ naver, brickrise, state, dryRun: cfg.dryRun, startFrom: cfg.startFrom, log });
     saveState(cfg.stateFile, { ...state, cursor: r.cursor });
-    log(`조회 완료: 주문 ${r.ordersSeen}건, 발주확인 ${r.confirmed}건, 실패 ${r.failed}건, 취소·반품 ${r.claimsSeen}건${cfg.dryRun ? " (DRY_RUN)" : ""}`);
+    log(`조회 완료: 주문 ${r.ordersSeen}건, 발주확인 ${r.confirmed}건, 실패 ${r.failed}건, 취소·반품 ${r.claimsSeen}건, 발송 ${r.shipmentsSeen}건${cfg.dryRun ? " (DRY_RUN)" : ""}`);
     await heartbeat({ ok: true, ordersSeen: r.ordersSeen, polledTo: r.cursor });
   } catch (e) {
     log("조회 실패:", e.message);
