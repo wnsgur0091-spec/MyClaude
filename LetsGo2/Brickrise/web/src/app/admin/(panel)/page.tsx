@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { VerifyForm } from "@/components/admin/VerifyForm";
 import { ResolveButton } from "@/components/admin/ResolveButton";
+import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { BRIDGE_STATE_KEY } from "@/server/bridge";
 import { cancelWarning } from "@/server/claims";
 import { DISPATCH_DUE_DAYS, DISPATCH_WARN_DAYS, summarizeShipment } from "@/server/shipments";
@@ -72,6 +73,7 @@ export default async function AdminHome() {
   const syncBad = minsAgo === null || minsAgo > STALE_MIN || !!bridge?.value.lastError;
   return (
     <>
+      <AutoRefresh />
       <div className="dash">
         <section className={`panel stat-card ${minsAgo === null ? "" : syncBad ? "bad" : "ok"}`}>
           <div className="label">주문 연동 서버 마지막 동기화</div>

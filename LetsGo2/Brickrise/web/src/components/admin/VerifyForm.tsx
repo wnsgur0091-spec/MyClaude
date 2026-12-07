@@ -1,6 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { normalizeCode, parseCode } from "@/shared/orderCode";
 import { optionLabel, SHAPES, SIZES, type ShapeType, type SizeCm } from "@/shared/options";
 import { won } from "@/shared/pricing";
@@ -21,6 +22,7 @@ export function VerifyForm() {
   const [res, setRes] = useState<Result | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const router = useRouter();
   const looked = useRef<string>(""); // 같은 코드로 조회·알림을 반복하지 않도록
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((p) => ({ ...p, [k]: e.target.value }));
 
@@ -62,6 +64,7 @@ export function VerifyForm() {
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return setErr(data.error || "검증하지 못했어요.");
     setRes(data);
+    router.refresh(); // 최근 검증·처리 대기·코드 상태 목록을 새로 그림 (입력 중인 폼 값은 유지)
   }
 
   const differs = (k: "option" | "qty" | "amount") => {
