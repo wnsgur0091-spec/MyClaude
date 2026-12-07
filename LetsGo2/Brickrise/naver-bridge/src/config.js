@@ -14,7 +14,7 @@ export function config() {
   return {
     clientId: e.NAVER_CLIENT_ID, clientSecret: e.NAVER_CLIENT_SECRET,
     brickriseUrl: e.BRICKRISE_URL, bridgeSecret: e.BRIDGE_SECRET,
-    pollMinutes: Math.max(1, Number(e.POLL_MINUTES) || 5),
+    pollMinutes: Math.max(1, Number(e.POLL_MINUTES) || 1),
     dryRun: e.DRY_RUN === "1" || e.DRY_RUN === "true",
     startFrom: e.START_FROM || undefined,
     stateFile: e.STATE_FILE || "./state.json",

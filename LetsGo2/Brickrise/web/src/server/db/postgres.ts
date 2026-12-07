@@ -1,7 +1,7 @@
 import "server-only";
 import postgres from "postgres";
 import { SCHEMA } from "./schema";
-import type { ConsentRecord, Draft, OrderCode, OrderVerification, Store } from "./types";
+import type { ConsentRecord, Draft, OrderClaim, OrderCode, OrderVerification, Store } from "./types";
 
 type Row = Record<string, any>;
 
@@ -123,6 +123,34 @@ export class PostgresStore implements Store {
     const [r] = await sql`SELECT count(*)::int AS n FROM order_verifications WHERE created_at >= ${since}`;
     return r.n as number;
   }
+  async upsertClaim(c: OrderClaim) {
+    const sql = await this.q();
+    const rows = await sql`INSERT INTO order_claims (id, naver_order_no, product_order_id, claim_type, claim_status, reason, detail, action, action_status, action_error, created_at, updated_at)
+      VALUES (${c.id}, ${c.naverOrderNo}, ${c.productOrderId}, ${c.claimType}, ${c.claimStatus}, ${c.reason}, ${c.detail}, ${c.action}, ${c.actionStatus}, ${c.actionError}, ${c.createdAt}, ${c.updatedAt})
+      ON CONFLICT (product_order_id, claim_status) DO NOTHING RETURNING *`;
+    if (rows.length) return { claim: toClaim(rows[0]), created: true };
+    const [r] = await sql`SELECT * FROM order_claims WHERE product_order_id = ${c.productOrderId} AND claim_status = ${c.claimStatus}`;
+    return { claim: toClaim(r), created: false };
+  }
+  async updateClaimAction(id: string, status: OrderClaim["actionStatus"], error: string | null) {
+    if (!isUuid(id)) return;
+    const sql = await this.q();
+    await sql`UPDATE order_claims SET action_status = ${status}, action_error = ${error}, updated_at = now() WHERE id = ${id}`;
+  }
+  async listOpenClaims(limit: number) {
+    const sql = await this.q();
+    return (await sql`SELECT * FROM order_claims WHERE resolved_at IS NULL AND action_status IN ('manual', 'failed')
+      ORDER BY created_at DESC LIMIT ${limit}`).map(toClaim);
+  }
+  async resolveClaim(id: string, at: Date) {
+    if (!isUuid(id)) return false;
+    const sql = await this.q();
+    return (await sql`UPDATE order_claims SET resolved_at = ${at} WHERE id = ${id} AND resolved_at IS NULL RETURNING id`).length === 1;
+  }
+  async listClaimsForOrder(naverOrderNo: string) {
+    const sql = await this.q();
+    return (await sql`SELECT * FROM order_claims WHERE naver_order_no = ${naverOrderNo} ORDER BY created_at`).map(toClaim);
+  }
   async getState<T>(key: string) {
     const sql = await this.q();
     const [r] = await sql`SELECT value, updated_at FROM app_state WHERE key = ${key}`;
@@ -165,6 +193,11 @@ const toCode = (r: Row): OrderCode => ({
   code: r.code, draftId: r.draft_id, type: r.shape, size: r.size_cm, blockCount: r.block_count, blockQty: r.block_qty,
   productTotal: r.total, shippingFee: r.shipping_fee, createdAt: new Date(r.created_at), expiresAt: new Date(r.expires_at),
   usedAt: r.used_at ? new Date(r.used_at) : null, orderId: r.order_id,
+});
+const toClaim = (r: Row): OrderClaim => ({
+  id: r.id, naverOrderNo: r.naver_order_no, productOrderId: r.product_order_id, claimType: r.claim_type, claimStatus: r.claim_status,
+  reason: r.reason, detail: r.detail, action: r.action, actionStatus: r.action_status, actionError: r.action_error,
+  createdAt: new Date(r.created_at), updatedAt: new Date(r.updated_at), resolvedAt: r.resolved_at ? new Date(r.resolved_at) : null,
 });
 const toVerification = (r: Row): OrderVerification => ({
   id: r.id, code: r.code, naverOrderNo: r.naver_order_no, paidType: r.paid_shape, paidSize: r.paid_size_cm,

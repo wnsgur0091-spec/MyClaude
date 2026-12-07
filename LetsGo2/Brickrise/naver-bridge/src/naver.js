@@ -4,6 +4,8 @@
  * - 변경 상품 주문 조회: GET /v1/pay-order/seller/product-orders/last-changed-statuses (최대 300건, more로 이어 받기, 범위 최대 24시간)
  * - 상품 주문 상세 조회: POST /v1/pay-order/seller/product-orders/query { productOrderIds } (최대 300건)
  * - 발주 확인 처리: POST /v1/pay-order/seller/product-orders/confirm { productOrderIds } (최대 30건)
+ * - 취소 요청 승인: POST /v1/pay-order/seller/product-orders/{productOrderId}/claim/cancel/approve (1건씩)
+ * - 반품 거부(철회): POST /v1/pay-order/seller/product-orders/{productOrderId}/claim/return/reject { rejectReturnReason } (1건씩)
  * 커머스API센터에 등록한 IP(국내 고정 IP)에서만 호출된다.
  */
 import bcrypt from "bcryptjs";
@@ -62,15 +64,15 @@ export class NaverClient {
     return data;
   }
 
-  /** from~to 사이에 결제 완료(PAYED)로 바뀐 상품주문. to - from은 24시간 이하 */
-  async paidSince(from, to) {
+  /** from~to 사이에 바뀐 상품주문 전부 (결제 완료, 클레임 요청·완료 등). to - from은 24시간 이하 */
+  async changedSince(from, to) {
     const out = [];
     let lastChangedFrom = from.toISOString(), moreSequence;
     for (let guard = 0; guard < 100; guard++) {
       const r = await this.request("GET", "/v1/pay-order/seller/product-orders/last-changed-statuses", {
-        query: { lastChangedFrom, lastChangedTo: to.toISOString(), lastChangedType: "PAYED", moreSequence, limitCount: 300 },
+        query: { lastChangedFrom, lastChangedTo: to.toISOString(), moreSequence, limitCount: 300 },
       });
-      for (const s of r.data?.lastChangeStatuses ?? []) out.push({ orderId: s.orderId, productOrderId: s.productOrderId });
+      for (const s of r.data?.lastChangeStatuses ?? []) out.push({ orderId: s.orderId, productOrderId: s.productOrderId, lastChangedType: s.lastChangedType });
       if (!r.data?.more) break;
       lastChangedFrom = r.data.more.moreFrom;
       moreSequence = r.data.more.moreSequence;
@@ -97,5 +99,21 @@ export class NaverClient {
       for (const f of r.data?.failProductOrderInfos ?? []) fail.push({ productOrderId: f.productOrderId, code: f.code, message: f.message });
     }
     return { success, fail };
+  }
+
+  /** 클레임 처리 공통 응답: { data: { successProductOrderIds, failProductOrderInfos } } */
+  static claimResult(r) {
+    const fail = r.data?.failProductOrderInfos ?? [];
+    return fail.length ? { ok: false, error: fail.map((f) => `${f.code ?? ""} ${f.message ?? ""}`.trim()).join("; ") } : { ok: true, error: null };
+  }
+
+  /** 취소 요청 승인 → 네이버가 환불 */
+  async approveCancel(productOrderId) {
+    return NaverClient.claimResult(await this.request("POST", `/v1/pay-order/seller/product-orders/${encodeURIComponent(productOrderId)}/claim/cancel/approve`));
+  }
+
+  /** 반품 요청 거부(철회) */
+  async rejectReturn(productOrderId, reason) {
+    return NaverClient.claimResult(await this.request("POST", `/v1/pay-order/seller/product-orders/${encodeURIComponent(productOrderId)}/claim/return/reject`, { body: { rejectReturnReason: reason } }));
   }
 }

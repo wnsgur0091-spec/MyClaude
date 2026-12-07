@@ -1,5 +1,5 @@
 import "server-only";
-import type { ConsentRecord, Draft, OrderCode, OrderVerification, Store } from "./types";
+import type { ConsentRecord, Draft, OrderClaim, OrderCode, OrderVerification, Store } from "./types";
 
 /** 개발용 메모리 저장소. 서버를 재시작하면 사라진다. */
 export class MemoryStore implements Store {
@@ -9,6 +9,7 @@ export class MemoryStore implements Store {
   verifications: OrderVerification[] = [];
   quota = new Map<string, number>();
   state = new Map<string, { value: unknown; updatedAt: Date }>();
+  claims: OrderClaim[] = [];
 
   async saveConsent(c: ConsentRecord) { this.consents.push(c); }
   async getLatestConsent(deviceId: string) {
@@ -66,6 +67,29 @@ export class MemoryStore implements Store {
       .sort((a, b) => +b.createdAt - +a.createdAt).slice(0, limit);
   }
   async countVerificationsSince(since: Date) { return this.verifications.filter((v) => v.createdAt >= since).length; }
+  async upsertClaim(c: OrderClaim) {
+    const found = this.claims.find((x) => x.productOrderId === c.productOrderId && x.claimStatus === c.claimStatus);
+    if (found) return { claim: found, created: false };
+    this.claims.push(c);
+    return { claim: c, created: true };
+  }
+  async updateClaimAction(id: string, status: OrderClaim["actionStatus"], error: string | null) {
+    const c = this.claims.find((x) => x.id === id);
+    if (c) { c.actionStatus = status; c.actionError = error; c.updatedAt = new Date(); }
+  }
+  async listOpenClaims(limit: number) {
+    return this.claims.filter((c) => !c.resolvedAt && (c.actionStatus === "manual" || c.actionStatus === "failed"))
+      .sort((a, b) => +b.createdAt - +a.createdAt).slice(0, limit);
+  }
+  async resolveClaim(id: string, at: Date) {
+    const c = this.claims.find((x) => x.id === id);
+    if (!c || c.resolvedAt) return false;
+    c.resolvedAt = at;
+    return true;
+  }
+  async listClaimsForOrder(naverOrderNo: string) {
+    return this.claims.filter((c) => c.naverOrderNo === naverOrderNo).sort((a, b) => +a.createdAt - +b.createdAt);
+  }
   async getState<T>(key: string) {
     const s = this.state.get(key);
     return s ? { value: s.value as T, updatedAt: s.updatedAt } : null;

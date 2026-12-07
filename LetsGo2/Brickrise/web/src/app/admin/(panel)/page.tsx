@@ -2,7 +2,7 @@ import Link from "next/link";
 import { VerifyForm } from "@/components/admin/VerifyForm";
 import { ResolveButton } from "@/components/admin/ResolveButton";
 import { BRIDGE_STATE_KEY } from "@/server/bridge";
-import type { OrderVerification } from "@/server/db";
+import type { OrderClaim, OrderVerification } from "@/server/db";
 import { getStore, paymentTotal } from "@/server/db";
 import { optionLabel } from "@/shared/options";
 import { won } from "@/shared/pricing";
@@ -15,6 +15,13 @@ function startOfTodayKst(now = new Date()) {
   return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - 9 * 3600_000);
 }
 const STALE_MIN = 30;
+
+function claimLabel(c: OrderClaim) {
+  if (c.claimStatus === "CANCEL_REQUEST") return c.actionStatus === "failed" ? "취소 승인 실패" : "취소 요청";
+  if (c.claimStatus === "RETURN_REQUEST") return c.actionStatus === "failed" ? "반품 거부 실패" : "반품 요청";
+  if (c.claimStatus === "EXCHANGE_REQUEST") return "교환 요청";
+  return c.claimStatus;
+}
 
 type BridgeState = { lastSeenAt?: string; lastOkAt?: string | null; lastError?: string | null; ordersSeen?: number };
 
@@ -32,10 +39,11 @@ function confirmBadge(v: OrderVerification) {
 export default async function AdminHome() {
   const store = getStore();
   const now = new Date();
-  const [codes, verifications, pending, todayCount, bridge] = await Promise.all([
-    store.listOrderCodes(50), store.listVerifications(50), store.listPending(50),
+  const [codes, verifications, pending, claims, todayCount, bridge] = await Promise.all([
+    store.listOrderCodes(50), store.listVerifications(50), store.listPending(50), store.listOpenClaims(50),
     store.countVerificationsSince(startOfTodayKst(now)), store.getState<BridgeState>(BRIDGE_STATE_KEY),
   ]);
+  const pendingCount = pending.length + claims.length;
   const last = bridge?.value.lastSeenAt ? new Date(bridge.value.lastSeenAt) : null;
   const minsAgo = last ? Math.floor((+now - +last) / 60000) : null;
   const syncBad = minsAgo === null || minsAgo > STALE_MIN || !!bridge?.value.lastError;
@@ -52,10 +60,10 @@ export default async function AdminHome() {
               : `정상 · ${last!.toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}`}
           </span>
         </section>
-        <section className={`panel stat-card ${pending.length ? "bad" : "ok"}`}>
+        <section className={`panel stat-card ${pendingCount ? "bad" : "ok"}`}>
           <div className="label">처리 대기</div>
-          <b>{pending.length}건</b>
-          <span className="small">{pending.length ? "불일치·코드 없음·발주확인 실패. 아래 목록에서 처리해 주세요." : "처리할 주문이 없어요."}</span>
+          <b>{pendingCount}건</b>
+          <span className="small">{pendingCount ? "불일치·코드 없음·발주확인 실패·취소·반품 요청. 아래 목록에서 처리해 주세요." : "처리할 주문이 없어요."}</span>
         </section>
         <section className="panel stat-card">
           <div className="label">오늘 검증한 주문</div>
@@ -63,6 +71,30 @@ export default async function AdminHome() {
           <span className="small">판매자센터의 오늘 신규 주문 수와 같은지 비교해 주세요.</span>
         </section>
       </div>
+      {claims.length > 0 && (
+        <section className="panel">
+          <h2>취소·반품·교환 요청</h2>
+          <p className="small" style={{ margin: 0 }}>발송 전 취소는 자동 승인, 발송 후 단순 변심 반품은 자동 거부돼요. 여기에는 관리자 판단이 필요하거나 자동 처리가 실패한 건만 올라와요.</p>
+          <div className="table-wrap">
+            <table className="list">
+              <thead><tr><th>시각</th><th>네이버 주문번호</th><th>상품주문번호</th><th>요청</th><th>사유</th><th>안내</th><th></th></tr></thead>
+              <tbody>
+                {claims.map((c) => (
+                  <tr key={c.id}>
+                    <td>{fmt(c.createdAt)}</td>
+                    <td className="mono">{c.naverOrderNo}</td>
+                    <td className="mono">{c.productOrderId}</td>
+                    <td><span className="badge bad">{claimLabel(c)}</span></td>
+                    <td className="mono small">{c.reason ?? "-"}</td>
+                    <td style={{ whiteSpace: "normal", minWidth: 260 }} className="small">{c.actionStatus === "failed" ? `자동 처리 실패: ${c.actionError ?? ""} 판매자센터에서 직접 처리해 주세요.` : c.detail}</td>
+                    <td><ResolveButton id={c.id} kind="claim" /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {pending.length > 0 && (
         <section className="panel">
           <h2>처리 대기</h2>

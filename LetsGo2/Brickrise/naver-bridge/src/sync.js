@@ -1,5 +1,7 @@
 /**
- * 조회 한 번: 네이버에서 새로 결제된 주문을 가져와 브릭라이즈로 넘기고, 통과한 주문을 발주확인한다.
+ * 조회 한 번: 네이버에서 바뀐 주문을 가져와 브릭라이즈로 넘긴다.
+ *  - 결제 완료 → 브릭라이즈 검증 → 통과하면 발주확인
+ *  - 취소·반품·교환 요청 → 브릭라이즈 환불 규칙 → 발송 전 취소는 승인, 발송 후 단순 변심 반품은 거부, 나머지는 관리자 판단
  *
  *   네이버 ─(결제 완료 주문)→ naver-bridge ─(주문 내용)→ 브릭라이즈 서버: 4단계 검증
  *   네이버 ←(발주확인)─ naver-bridge ←(발주확인할 상품주문번호)─ 브릭라이즈 서버
@@ -17,6 +19,7 @@ export function toBridgeOrders(details) {
     const orderId = d.order?.orderId ?? po.orderId;
     if (!orderId || !po.productOrderId) continue;
     if (po.productOrderStatus && po.productOrderStatus !== "PAYED") continue; // 취소 등은 제외
+    if (po.claimType === "CANCEL" || po.claimType === "ADMIN_CANCEL") continue; // 취소 요청 중인 상품주문은 발주확인 대상 아님
     if (!byOrder.has(orderId)) byOrder.set(orderId, { orderId, paidAt: d.order?.paymentDate, items: [] });
     byOrder.get(orderId).items.push({
       productOrderId: po.productOrderId,
@@ -34,45 +37,92 @@ export function toBridgeOrders(details) {
   return [...byOrder.values()];
 }
 
+const CLAIM_CHANGES = new Set(["CLAIM_REQUESTED", "CLAIM_COMPLETED", "CLAIM_REJECTED", "COLLECT_DONE"]);
+
+/** 커머스 API 상세 응답 → 브릭라이즈 /api/bridge/claims 형식 */
+export function toBridgeClaims(details) {
+  const out = [];
+  for (const d of details) {
+    const po = d.productOrder ?? {};
+    if (!po.claimStatus) continue;
+    const cc = d.currentClaim ?? {};
+    const cancel = cc.cancel ?? d.cancel, ret = cc.return ?? d.return, exch = cc.exchange ?? d.exchange;
+    const info = po.claimType === "RETURN" ? ret : po.claimType === "EXCHANGE" ? exch : cancel;
+    out.push({
+      orderId: d.order?.orderId ?? po.orderId,
+      productOrderId: po.productOrderId,
+      claimType: po.claimType,
+      claimStatus: po.claimStatus,
+      productOrderStatus: po.productOrderStatus,
+      reason: info?.cancelReason ?? info?.returnReason ?? info?.exchangeReason ?? null,
+      detail: info?.cancelDetailedReason ?? info?.returnDetailedReason ?? info?.exchangeDetailedReason ?? null,
+    });
+  }
+  return out;
+}
+
 /**
  * @param {{ naver, brickrise, state: { cursor?: string }, now?: Date, dryRun?: boolean, startFrom?: string, log?: Function }} ctx
- * @returns {{ cursor: string, ordersSeen: number, confirmed: number, failed: number }}
+ * @returns {{ cursor: string, ordersSeen: number, confirmed: number, failed: number, claimsSeen: number }}
  */
 export async function syncOnce({ naver, brickrise, state, now = new Date(), dryRun = false, startFrom, log = () => {} }) {
   const begin = state.cursor ? new Date(Date.parse(state.cursor) - OVERLAP) : startFrom ? new Date(startFrom) : new Date(+now - DAY);
 
-  // 1) 결제 완료 주문 찾기 (24시간씩 나눠 조회)
-  const found = new Map();
+  // 1) 바뀐 상품주문 찾기 (24시간씩 나눠 조회)
+  const paidIds = new Set(), claimIds = new Set();
   for (let from = begin; from < now; from = new Date(Math.min(+now, +from + DAY))) {
     const to = new Date(Math.min(+now, +from + DAY));
-    for (const s of await naver.paidSince(from, to)) found.set(s.productOrderId, s);
+    for (const s of await naver.changedSince(from, to)) {
+      if (s.lastChangedType === "PAYED") paidIds.add(s.productOrderId);
+      else if (CLAIM_CHANGES.has(s.lastChangedType)) claimIds.add(s.productOrderId);
+    }
   }
-  if (found.size === 0) return { cursor: now.toISOString(), ordersSeen: 0, confirmed: 0, failed: 0 };
+  if (paidIds.size === 0 && claimIds.size === 0) return { cursor: now.toISOString(), ordersSeen: 0, confirmed: 0, failed: 0, claimsSeen: 0 };
 
-  // 2) 상세 조회 → 주문별로 묶기
-  const details = await naver.productOrders([...found.keys()]);
-  const orders = toBridgeOrders(details);
-  const alreadyOk = new Set(orders.flatMap((o) => o.items.filter((i) => i.placeOrderStatus === "OK").map((i) => i.productOrderId)));
-  log(`결제 완료 주문 ${orders.length}건 (상품주문 ${found.size}개)`);
+  // 2) 상세 조회 (결제·클레임 한 번에)
+  const details = await naver.productOrders([...new Set([...paidIds, ...claimIds])]);
+  const orders = toBridgeOrders(details.filter((d) => paidIds.has(d.productOrder?.productOrderId)));
+  const claims = toBridgeClaims(details.filter((d) => claimIds.has(d.productOrder?.productOrderId)));
 
-  // 3) 브릭라이즈에서 검증
-  const { results } = await brickrise.post("/api/bridge/orders", { orders });
-
-  // 4) 통과한 주문 발주확인
+  // 3) 결제 완료 → 브릭라이즈 검증 → 통과한 주문 발주확인
   let confirmed = 0, failed = 0;
-  const reports = [];
-  for (const r of results ?? []) {
-    if (!r.passed) { log(`검증 불일치 ${r.orderId}: ${r.reason}`); continue; }
-    const ids = (r.confirmProductOrderIds ?? []).filter((id) => !alreadyOk.has(id));
-    if ((r.confirmProductOrderIds ?? []).length === 0) continue; // 이미 처리된 주문
-    if (dryRun) { log(`[DRY_RUN] 발주확인 생략 ${r.orderId}: ${ids.join(",")}`); continue; }
-    const res = ids.length ? await naver.confirm(ids) : { success: [], fail: [] };
-    const ok = res.fail.length === 0;
-    if (ok) confirmed++; else failed++;
-    reports.push({ verificationId: r.verificationId, ok, error: ok ? null : res.fail.map((f) => `${f.productOrderId} ${f.code ?? ""} ${f.message ?? ""}`.trim()).join("; ") });
-    log(ok ? `발주확인 완료 ${r.orderId}` : `발주확인 실패 ${r.orderId}: ${reports.at(-1).error}`);
+  if (orders.length) {
+    const alreadyOk = new Set(orders.flatMap((o) => o.items.filter((i) => i.placeOrderStatus === "OK").map((i) => i.productOrderId)));
+    log(`결제 완료 주문 ${orders.length}건`);
+    const { results } = await brickrise.post("/api/bridge/orders", { orders });
+    const reports = [];
+    for (const r of results ?? []) {
+      if (!r.passed) { log(`검증 불일치 ${r.orderId}: ${r.reason}`); continue; }
+      if ((r.confirmProductOrderIds ?? []).length === 0) continue; // 이미 처리된 주문
+      const ids = r.confirmProductOrderIds.filter((id) => !alreadyOk.has(id));
+      if (dryRun) { log(`[DRY_RUN] 발주확인 생략 ${r.orderId}: ${ids.join(",")}`); continue; }
+      const res = ids.length ? await naver.confirm(ids) : { success: [], fail: [] };
+      const ok = res.fail.length === 0;
+      if (ok) confirmed++; else failed++;
+      reports.push({ verificationId: r.verificationId, ok, error: ok ? null : res.fail.map((f) => `${f.productOrderId} ${f.code ?? ""} ${f.message ?? ""}`.trim()).join("; ") });
+      log(ok ? `발주확인 완료 ${r.orderId}` : `발주확인 실패 ${r.orderId}: ${reports.at(-1).error}`);
+    }
+    if (reports.length) await brickrise.post("/api/bridge/confirmations", { results: reports });
   }
-  if (reports.length) await brickrise.post("/api/bridge/confirmations", { results: reports });
 
-  return { cursor: now.toISOString(), ordersSeen: orders.length, confirmed, failed };
+  // 4) 취소·반품·교환 요청 → 브릭라이즈 환불 규칙 → 자동 처리
+  if (claims.length) {
+    log(`취소·반품·교환 변경 ${claims.length}건`);
+    const { instructions } = await brickrise.post("/api/bridge/claims", { claims });
+    const results = [];
+    for (const i of instructions ?? []) {
+      if (dryRun) { log(`[DRY_RUN] ${i.action} 생략 ${i.productOrderId}`); continue; }
+      try {
+        const r = i.action === "approve_cancel" ? await naver.approveCancel(i.productOrderId) : await naver.rejectReturn(i.productOrderId, i.rejectReason);
+        results.push({ claimId: i.claimId, ok: r.ok, error: r.error });
+        log(`${i.action === "approve_cancel" ? "취소 승인" : "반품 거부"} ${r.ok ? "완료" : "실패"} ${i.productOrderId}${r.ok ? "" : `: ${r.error}`}`);
+      } catch (e) {
+        results.push({ claimId: i.claimId, ok: false, error: e.message });
+        log(`${i.action} 실패 ${i.productOrderId}: ${e.message}`);
+      }
+    }
+    if (results.length) await brickrise.post("/api/bridge/claim-results", { results });
+  }
+
+  return { cursor: now.toISOString(), ordersSeen: orders.length, confirmed, failed, claimsSeen: claims.length };
 }

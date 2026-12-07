@@ -1,6 +1,6 @@
 /**
  * naver-bridge (주문 연동 서버) 실행
- *   node src/index.js          5분(POLL_MINUTES)마다 계속 조회
+ *   node src/index.js          1분(POLL_MINUTES)마다 계속 조회
  *   node src/index.js --once   한 번만 조회하고 종료
  *   node src/index.js --check  네이버 토큰 발급과 브릭라이즈 연결만 확인
  */
@@ -29,7 +29,7 @@ async function tick() {
   try {
     const r = await syncOnce({ naver, brickrise, state, dryRun: cfg.dryRun, startFrom: cfg.startFrom, log });
     saveState(cfg.stateFile, { ...state, cursor: r.cursor });
-    log(`조회 완료: 주문 ${r.ordersSeen}건, 발주확인 ${r.confirmed}건, 실패 ${r.failed}건${cfg.dryRun ? " (DRY_RUN)" : ""}`);
+    log(`조회 완료: 주문 ${r.ordersSeen}건, 발주확인 ${r.confirmed}건, 실패 ${r.failed}건, 취소·반품 ${r.claimsSeen}건${cfg.dryRun ? " (DRY_RUN)" : ""}`);
     await heartbeat({ ok: true, ordersSeen: r.ordersSeen, polledTo: r.cursor });
   } catch (e) {
     log("조회 실패:", e.message);

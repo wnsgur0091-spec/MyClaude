@@ -3,6 +3,7 @@ import { BrickCanvas } from "@/components/BrickCanvas";
 import { PrintButton } from "@/components/admin/PrintButton";
 import { config } from "@/server/config";
 import { getStore, paymentTotal } from "@/server/db";
+import { cancelWarning } from "@/server/claims";
 import { colorCounts, sizeMm } from "@/shared/model";
 import { normalizeCode } from "@/shared/orderCode";
 import { optionLabel } from "@/shared/options";
@@ -23,6 +24,9 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
   const draft = await store.getDraft(oc.draftId);
   if (!draft) notFound();
 
+  // 이 코드로 검증된 네이버 주문에 취소 요청·취소가 있으면 작업하지 않도록 경고
+  const verification = oc.orderId ? await store.getVerification(oc.orderId) : null;
+  const cancelNote = verification?.naverOrderNo ? cancelWarning(await store.listClaimsForOrder(verification.naverOrderNo)) : null;
   const counts = colorCounts(draft.model).map((c) => ({ ...c, spare: spare(c.count) }));
   const totalPick = counts.reduce((s, c) => s + c.count + c.spare, 0);
   const w = config.blockWeightG;
@@ -42,6 +46,7 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
           <div><div className="label">결제 금액</div>{won(paymentTotal(oc))} <span className="small">(배송비 {won(oc.shippingFee)} 포함)</span></div>
           <div><div className="label">상태</div>{oc.usedAt ? "주문 확인됨" : "결제 대기 (검증 전)"}</div>
         </div>
+        {cancelNote && <div className="notice warn" style={{ fontSize: 16, fontWeight: 700 }}>{cancelNote}</div>}
         {!oc.usedAt && <div className="notice warn">아직 주문 검증을 통과하지 않은 코드예요. 검증 후 작업해 주세요.</div>}
         {draft.isMock && <div className="notice demo">시연용 간이 입체로 만든 시안이에요 (실제 3D 생성 아님).</div>}
       </section>
