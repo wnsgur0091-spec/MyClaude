@@ -4,6 +4,7 @@ import { PrintButton } from "@/components/admin/PrintButton";
 import { config } from "@/server/config";
 import { getStore, paymentTotal } from "@/server/db";
 import { cancelWarning } from "@/server/claims";
+import { summarizeShipment } from "@/server/shipments";
 import { colorCounts, sizeMm } from "@/shared/model";
 import { normalizeCode } from "@/shared/orderCode";
 import { optionLabel } from "@/shared/options";
@@ -27,6 +28,8 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
   // 이 코드로 검증된 네이버 주문에 취소 요청·취소가 있으면 작업하지 않도록 경고
   const verification = oc.orderId ? await store.getVerification(oc.orderId) : null;
   const cancelNote = verification?.naverOrderNo ? cancelWarning(await store.listClaimsForOrder(verification.naverOrderNo)) : null;
+  const ship = verification?.naverOrderNo ? summarizeShipment(await store.listShipmentsForOrders([verification.naverOrderNo])) : null;
+  const kst = (d: Date) => d.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric" });
   const counts = colorCounts(draft.model).map((c) => ({ ...c, spare: spare(c.count) }));
   const totalPick = counts.reduce((s, c) => s + c.count + c.spare, 0);
   const w = config.blockWeightG;
@@ -44,8 +47,9 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
           <div><div className="label">블럭 수</div>{oc.blockCount.toLocaleString()}개 ({counts.length}색)</div>
           <div><div className="label">피킹 합계 (여분 포함)</div>{totalPick.toLocaleString()}개{w ? ` · 약 ${Math.round(totalPick * w).toLocaleString()}g` : ""}</div>
           <div><div className="label">결제 금액</div>{won(paymentTotal(oc))} <span className="small">(배송비 {won(oc.shippingFee)} 포함)</span></div>
-          <div><div className="label">상태</div>{oc.usedAt ? "주문 확인됨" : "결제 대기 (검증 전)"}</div>
+          <div><div className="label">상태</div>{ship ? ship.label : oc.usedAt ? "주문 확인됨 (발송 전)" : "결제 대기 (검증 전)"}</div>
         </div>
+        {ship && <div className="notice ok">{ship.label}{ship.at ? ` · ${kst(ship.at)}` : ""} · {ship.carrier} {ship.tracking ?? ""}</div>}
         {cancelNote && <div className="notice warn" style={{ fontSize: 16, fontWeight: 700 }}>{cancelNote}</div>}
         {!oc.usedAt && <div className="notice warn">아직 주문 검증을 통과하지 않은 코드예요. 검증 후 작업해 주세요.</div>}
         {draft.isMock && <div className="notice demo">시연용 간이 입체로 만든 시안이에요 (실제 3D 생성 아님).</div>}

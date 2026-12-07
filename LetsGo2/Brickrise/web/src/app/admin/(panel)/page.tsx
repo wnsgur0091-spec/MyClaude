@@ -2,7 +2,8 @@ import Link from "next/link";
 import { VerifyForm } from "@/components/admin/VerifyForm";
 import { ResolveButton } from "@/components/admin/ResolveButton";
 import { BRIDGE_STATE_KEY } from "@/server/bridge";
-import type { OrderClaim, OrderVerification } from "@/server/db";
+import { DISPATCH_DUE_DAYS, DISPATCH_WARN_DAYS, summarizeShipment } from "@/server/shipments";
+import type { OrderClaim, OrderShipment, OrderVerification } from "@/server/db";
 import { getStore, paymentTotal } from "@/server/db";
 import { optionLabel } from "@/shared/options";
 import { won } from "@/shared/pricing";
@@ -26,7 +27,9 @@ function claimLabel(c: OrderClaim) {
 type BridgeState = { lastSeenAt?: string; lastOkAt?: string | null; lastError?: string | null; ordersSeen?: number };
 
 const sourceBadge = (v: OrderVerification) => (v.source === "bridge" ? <span className="badge">자동</span> : <span className="badge">수동</span>);
-function confirmBadge(v: OrderVerification) {
+type Ship = ReturnType<typeof summarizeShipment>;
+function confirmBadge(v: OrderVerification, ship: Ship) {
+  if (ship) return <span className="badge ok" title={`${ship.carrier} ${ship.tracking ?? ""}`}>{ship.label}</span>;
   switch (v.confirmStatus) {
     case "confirmed": return <span className="badge ok">발주확인 완료</span>;
     case "pending": return <span className="badge wait">발주확인 대기</span>;
@@ -43,7 +46,14 @@ export default async function AdminHome() {
     store.listOrderCodes(50), store.listVerifications(50), store.listPending(50), store.listOpenClaims(50),
     store.countVerificationsSince(startOfTodayKst(now)), store.getState<BridgeState>(BRIDGE_STATE_KEY),
   ]);
-  const pendingCount = pending.length + claims.length;
+  // 발송 정보: 최근 검증·발급 코드에 연결된 네이버 주문
+  const verByOrderId = new Map(verifications.map((v) => [v.id, v]));
+  const orderNos = [...new Set(verifications.map((v) => v.naverOrderNo).filter(Boolean))];
+  const shipments = await store.listShipmentsForOrders(orderNos);
+  const shipOf = (orderNo: string) => (orderNo ? summarizeShipment(shipments.filter((s: OrderShipment) => s.naverOrderNo === orderNo)) : null);
+  // 발송 기한 경고는 주문 연동 서버가 연결된 뒤에만 (송장 정보는 연동 서버가 가져오므로)
+  const overdue = bridge ? await store.listOverdueDispatch(new Date(+now - DISPATCH_WARN_DAYS * 86400_000), 50) : [];
+  const pendingCount = pending.length + claims.length + overdue.length;
   const last = bridge?.value.lastSeenAt ? new Date(bridge.value.lastSeenAt) : null;
   const minsAgo = last ? Math.floor((+now - +last) / 60000) : null;
   const syncBad = minsAgo === null || minsAgo > STALE_MIN || !!bridge?.value.lastError;
@@ -63,7 +73,7 @@ export default async function AdminHome() {
         <section className={`panel stat-card ${pendingCount ? "bad" : "ok"}`}>
           <div className="label">처리 대기</div>
           <b>{pendingCount}건</b>
-          <span className="small">{pendingCount ? "불일치·코드 없음·발주확인 실패·취소·반품 요청. 아래 목록에서 처리해 주세요." : "처리할 주문이 없어요."}</span>
+          <span className="small">{pendingCount ? "불일치·코드 없음·발주확인 실패·취소·반품 요청·발송 기한 임박. 아래 목록에서 처리해 주세요." : "처리할 주문이 없어요."}</span>
         </section>
         <section className="panel stat-card">
           <div className="label">오늘 검증한 주문</div>
@@ -71,6 +81,32 @@ export default async function AdminHome() {
           <span className="small">판매자센터의 오늘 신규 주문 수와 같은지 비교해 주세요.</span>
         </section>
       </div>
+      {overdue.length > 0 && (
+        <section className="panel">
+          <h2>발송 기한 임박·초과</h2>
+          <p className="small" style={{ margin: 0 }}>상세페이지에 결제 확인 후 2~{DISPATCH_DUE_DAYS}일 안에 발송한다고 안내했어요. 검증 후 {DISPATCH_WARN_DAYS}일이 지나도록 송장이 등록되지 않은 주문이에요.</p>
+          <div className="table-wrap">
+            <table className="list">
+              <thead><tr><th>검증</th><th>네이버 주문번호</th><th>코드</th><th>기한</th><th></th><th></th></tr></thead>
+              <tbody>
+                {overdue.map((v) => {
+                  const left = DISPATCH_DUE_DAYS - Math.floor((+now - +v.createdAt) / 86400_000);
+                  return (
+                    <tr key={v.id}>
+                      <td>{fmt(v.createdAt)}</td>
+                      <td className="mono">{v.naverOrderNo}</td>
+                      <td className="mono">{v.code}</td>
+                      <td><span className="badge bad">{left > 0 ? `D-${left}` : `${-left}일 초과`}</span></td>
+                      <td><Link href={`/admin/orders/${encodeURIComponent(v.code)}`}>작업지시서</Link></td>
+                      <td><ResolveButton id={v.id} /></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
       {claims.length > 0 && (
         <section className="panel">
           <h2>취소·반품·교환 요청</h2>
@@ -145,7 +181,7 @@ export default async function AdminHome() {
                         <td className="mono">{v.naverOrderNo || "-"}</td>
                         <td className="mono">{v.code || "-"}</td>
                         <td>{v.passed ? <span className="badge ok">통과</span> : <span className="badge bad">{bad?.title ?? "불일치"}</span>}</td>
-                        <td>{confirmBadge(v)}</td>
+                        <td>{confirmBadge(v, shipOf(v.naverOrderNo))}</td>
                         <td>{v.passed && <Link href={`/admin/orders/${encodeURIComponent(v.code)}`}>보기</Link>}</td>
                       </tr>
                     );
@@ -171,7 +207,10 @@ export default async function AdminHome() {
                     <td className="num">{c.blockCount.toLocaleString()}</td>
                     <td className="num">{c.blockQty}</td>
                     <td className="num">{won(paymentTotal(c))}</td>
-                    <td>{c.usedAt ? <span className="badge ok">주문 확인</span> : c.expiresAt <= now ? <span className="badge">만료</span> : <span className="badge wait">결제 대기</span>}</td>
+                    <td>{c.usedAt ? (shipOf(verByOrderId.get(c.orderId ?? "")?.naverOrderNo ?? "")
+                      ? <span className="badge ok">{shipOf(verByOrderId.get(c.orderId ?? "")!.naverOrderNo)!.label}</span>
+                      : <span className="badge ok">주문 확인</span>)
+                      : c.expiresAt <= now ? <span className="badge">만료</span> : <span className="badge wait">결제 대기</span>}</td>
                     <td><Link href={`/admin/orders/${encodeURIComponent(c.code)}`}>보기</Link></td>
                   </tr>
                 ))}

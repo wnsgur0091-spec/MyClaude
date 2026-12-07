@@ -1,5 +1,5 @@
 import "server-only";
-import type { ConsentRecord, Draft, OrderClaim, OrderCode, OrderVerification, Store } from "./types";
+import type { ConsentRecord, Draft, OrderClaim, OrderCode, OrderShipment, OrderVerification, Store } from "./types";
 
 /** 개발용 메모리 저장소. 서버를 재시작하면 사라진다. */
 export class MemoryStore implements Store {
@@ -10,6 +10,7 @@ export class MemoryStore implements Store {
   quota = new Map<string, number>();
   state = new Map<string, { value: unknown; updatedAt: Date }>();
   claims: OrderClaim[] = [];
+  shipments = new Map<string, OrderShipment>();
 
   async saveConsent(c: ConsentRecord) { this.consents.push(c); }
   async getLatestConsent(deviceId: string) {
@@ -89,6 +90,18 @@ export class MemoryStore implements Store {
   }
   async listClaimsForOrder(naverOrderNo: string) {
     return this.claims.filter((c) => c.naverOrderNo === naverOrderNo).sort((a, b) => +a.createdAt - +b.createdAt);
+  }
+  async upsertShipment(s: OrderShipment) { this.shipments.set(s.productOrderId, { ...this.shipments.get(s.productOrderId), ...s }); }
+  async listShipmentsForOrders(naverOrderNos: string[]) {
+    const set = new Set(naverOrderNos);
+    return [...this.shipments.values()].filter((s) => set.has(s.naverOrderNo));
+  }
+  async listOverdueDispatch(cutoff: Date, limit: number) {
+    const shipped = new Set([...this.shipments.values()].map((s) => s.naverOrderNo));
+    const canceled = new Set(this.claims.filter((c) => (c.claimType === "CANCEL" || c.claimType === "ADMIN_CANCEL") && (c.claimStatus === "CANCEL_DONE" || c.actionStatus === "done")).map((c) => c.naverOrderNo));
+    return this.verifications
+      .filter((v) => v.passed && v.naverOrderNo && !v.resolvedAt && v.createdAt < cutoff && !shipped.has(v.naverOrderNo) && !canceled.has(v.naverOrderNo))
+      .sort((a, b) => +a.createdAt - +b.createdAt).slice(0, limit);
   }
   async getState<T>(key: string) {
     const s = this.state.get(key);

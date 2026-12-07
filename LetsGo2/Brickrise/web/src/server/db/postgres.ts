@@ -1,7 +1,7 @@
 import "server-only";
 import postgres from "postgres";
 import { SCHEMA } from "./schema";
-import type { ConsentRecord, Draft, OrderClaim, OrderCode, OrderVerification, Store } from "./types";
+import type { ConsentRecord, Draft, OrderClaim, OrderCode, OrderShipment, OrderVerification, Store } from "./types";
 
 type Row = Record<string, any>;
 
@@ -150,6 +150,31 @@ export class PostgresStore implements Store {
   async listClaimsForOrder(naverOrderNo: string) {
     const sql = await this.q();
     return (await sql`SELECT * FROM order_claims WHERE naver_order_no = ${naverOrderNo} ORDER BY created_at`).map(toClaim);
+  }
+  async upsertShipment(s: OrderShipment) {
+    const sql = await this.q();
+    await sql`INSERT INTO order_shipments (product_order_id, naver_order_no, delivery_company, tracking_number, sent_at, delivered_at, updated_at)
+      VALUES (${s.productOrderId}, ${s.naverOrderNo}, ${s.deliveryCompany}, ${s.trackingNumber}, ${s.sentAt}, ${s.deliveredAt}, ${s.updatedAt})
+      ON CONFLICT (product_order_id) DO UPDATE SET delivery_company = EXCLUDED.delivery_company, tracking_number = EXCLUDED.tracking_number,
+        sent_at = COALESCE(EXCLUDED.sent_at, order_shipments.sent_at), delivered_at = COALESCE(EXCLUDED.delivered_at, order_shipments.delivered_at),
+        updated_at = EXCLUDED.updated_at`;
+  }
+  async listShipmentsForOrders(naverOrderNos: string[]) {
+    if (!naverOrderNos.length) return [];
+    const sql = await this.q();
+    return (await sql`SELECT * FROM order_shipments WHERE naver_order_no IN ${sql(naverOrderNos)}`).map((r: Row) => ({
+      productOrderId: r.product_order_id, naverOrderNo: r.naver_order_no, deliveryCompany: r.delivery_company, trackingNumber: r.tracking_number,
+      sentAt: r.sent_at ? new Date(r.sent_at) : null, deliveredAt: r.delivered_at ? new Date(r.delivered_at) : null, updatedAt: new Date(r.updated_at),
+    }));
+  }
+  async listOverdueDispatch(cutoff: Date, limit: number) {
+    const sql = await this.q();
+    return (await sql`SELECT v.* FROM order_verifications v
+      WHERE v.passed AND v.naver_order_no <> '' AND v.resolved_at IS NULL AND v.created_at < ${cutoff}
+        AND NOT EXISTS (SELECT 1 FROM order_shipments s WHERE s.naver_order_no = v.naver_order_no)
+        AND NOT EXISTS (SELECT 1 FROM order_claims c WHERE c.naver_order_no = v.naver_order_no AND c.claim_type IN ('CANCEL', 'ADMIN_CANCEL')
+          AND (c.claim_status = 'CANCEL_DONE' OR c.action_status = 'done'))
+      ORDER BY v.created_at LIMIT ${limit}`).map(toVerification);
   }
   async getState<T>(key: string) {
     const sql = await this.q();

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { NaverClient, sign } from "../src/naver.js";
-import { syncOnce, toBridgeClaims, toBridgeOrders } from "../src/sync.js";
+import { syncOnce, toBridgeClaims, toBridgeOrders, toBridgeShipments } from "../src/sync.js";
 
 test("전자서명: 커머스API 공식 문서 예시 값과 같다", () => {
   assert.equal(
@@ -183,4 +183,22 @@ test("NaverClient: 취소 승인·반품 거부 경로와 결과 해석", async 
     ["/external/v1/pay-order/seller/product-orders/P1/claim/cancel/approve", null],
     ["/external/v1/pay-order/seller/product-orders/P2/claim/return/reject", { rejectReturnReason: "맞춤 제작" }],
   ]);
+});
+
+test("발송 처리(송장 등록)는 DRY_RUN이어도 브릭라이즈에 택배 정보를 보낸다", async () => {
+  const posts = [];
+  const naver = {
+    changedSince: async () => [{ orderId: "O1", productOrderId: "P1", lastChangedType: "DISPATCHED" }, { orderId: "O1", productOrderId: "P2", lastChangedType: "DISPATCHED" }],
+    productOrders: async () => [
+      { order: { orderId: "O1" }, productOrder: { productOrderId: "P1", productOrderStatus: "DELIVERING" }, delivery: { deliveryCompany: "CJGLS", trackingNumber: "123456789012", sendDate: "2026-12-11T14:00:00.000+09:00" } },
+      { order: { orderId: "O1" }, productOrder: { productOrderId: "P2", productOrderStatus: "DELIVERING" }, delivery: {} },
+    ],
+  };
+  const brickrise = { post: async (path, body) => { posts.push([path, body]); return { ok: true }; } };
+  const r = await syncOnce({ naver, brickrise, state: {}, dryRun: true });
+  assert.equal(r.shipmentsSeen, 1);
+  assert.deepEqual(posts, [["/api/bridge/shipments", { shipments: [
+    { orderId: "O1", productOrderId: "P1", deliveryCompany: "CJGLS", trackingNumber: "123456789012", sendDate: "2026-12-11T14:00:00.000+09:00", deliveredDate: null },
+  ] }]]);
+  assert.deepEqual(toBridgeShipments([{ productOrder: { productOrderId: "X" }, delivery: {} }]), []);
 });

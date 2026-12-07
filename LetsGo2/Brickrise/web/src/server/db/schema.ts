@@ -99,6 +99,18 @@ CREATE TABLE IF NOT EXISTS order_claims (
 );
 CREATE INDEX IF NOT EXISTS order_claims_order_idx ON order_claims (naver_order_no);
 
+-- 발송 정보 (판매자센터 송장 등록, 2026-12 추가)
+CREATE TABLE IF NOT EXISTS order_shipments (
+  product_order_id  text PRIMARY KEY,
+  naver_order_no    text NOT NULL,
+  delivery_company  text,
+  tracking_number   text,
+  sent_at           timestamptz,
+  delivered_at      timestamptz,
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS order_shipments_order_idx ON order_shipments (naver_order_no);
+
 -- 하루 무료 횟수 카운터 (하루 지나면 지워도 되는 값)
 CREATE TABLE IF NOT EXISTS quota_counters (
   day    date NOT NULL,
