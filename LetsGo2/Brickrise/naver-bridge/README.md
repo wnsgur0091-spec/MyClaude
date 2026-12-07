@@ -38,6 +38,28 @@
 
 사용한 API: 취소 요청 승인 `POST /v1/pay-order/seller/product-orders/{상품주문번호}/claim/cancel/approve`, 반품 거부 `POST .../{상품주문번호}/claim/return/reject` (공식 문서 확인).
 
+## 리허설 (스토어 개설 전 시험)
+
+네이버 쪽만 가짜로 만들고, 이 서버의 조회·처리 코드와 브릭라이즈 사이트는 실제 것을 써서 흐름을 시험합니다. 커머스 API 키·고정 IP 없이 **내 PC**에서 돌릴 수 있습니다 (Node.js 20 이상).
+
+1. Vercel 환경변수에 `BRIDGE_SECRET`(24자 이상)을 넣고 Redeploy. 같은 값을 이 폴더 `.env`에 `BRICKRISE_URL=https://brickrise.vercel.app`과 함께 넣습니다.
+2. 브릭라이즈 사이트에서 시안을 만들고 주문 코드를 받습니다. 코드 화면의 '블럭 10개' 수량을 확인합니다.
+3. 아래 명령을 차례로 실행하고, 매번 관리자 화면을 새로고침해 확인합니다.
+
+| 명령 | 시험하는 것 | 관리자 화면 |
+|---|---|---|
+| `node scripts/rehearsal.js pay BR-2D10-XXXX --qty 6` | 결제 완료 → 자동 검증 → 발주확인 | 최근 검증 "자동 · 통과 · 발주확인 완료", 코드 "주문 확인" |
+| `node scripts/rehearsal.js pay BR-… --qty 5` (수량 1 적게) | 불일치 | 처리 대기 "수량 부족" |
+| `node scripts/rehearsal.js ship TEST…` | 송장 등록 | "발송 완료", 작업지시서에 택배사·송장번호 |
+| `node scripts/rehearsal.js deliver TEST…` | 배송 완료 | "배송 완료" |
+| `node scripts/rehearsal.js cancel TEST…` | 발송 전 취소 요청 → 자동 승인 | "취소됨", 작업지시서 "작업하지 마세요" |
+| `node scripts/rehearsal.js return TEST…` | 발송 후 단순 변심 반품 → 자동 거부 | 거부 사유 문구가 화면(터미널)에 출력 |
+| `node scripts/rehearsal.js return TEST… broken` | 파손 반품 → 관리자 판단 | "취소·반품·교환 요청" 목록 |
+
+- `TEST…`는 `pay`가 출력한 테스트 주문번호입니다. 한 코드는 한 번만 통과하므로 시나리오마다 새 코드를 받으세요 (같은 사진·옵션이면 같은 코드가 나오니 크기를 바꿔 가며).
+- 리허설 주문은 실제 DB에 `TEST`로 시작하는 주문번호로 남습니다. 처리 대기는 '처리 완료'로 닫으면 됩니다.
+- 리허설은 동기화 신호를 보내지 않아 "마지막 동기화"는 '기록 없음' 그대로입니다. 그래서 발송 기한 경고(4일)도 리허설에서는 뜨지 않습니다 (자동 테스트로 확인).
+
 ## 준비물
 
 | 항목 | 어디서 |
