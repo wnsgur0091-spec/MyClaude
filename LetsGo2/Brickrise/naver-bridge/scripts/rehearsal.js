@@ -7,6 +7,7 @@
  *   node scripts/rehearsal.js ship <테스트 주문번호>
  *   node scripts/rehearsal.js deliver <테스트 주문번호>
  *   node scripts/rehearsal.js return <테스트 주문번호> [simple|broken]
+ *   node scripts/rehearsal.js sync      (새 변경 없이 1회 조회: 관리자 재검증 주문 발주확인)
  *
  * 필요한 값 (.env 또는 환경변수): BRICKRISE_URL, BRIDGE_SECRET (Vercel과 같은 값)
  * 테스트 주문번호는 TEST로 시작하고, scripts/rehearsal.json에 기억해 둔다.
@@ -45,6 +46,19 @@ function fakeNaver(changeType, details) {
   };
 }
 
+/** 새 변경 없이 1회 조회. 발주확인 대기 주문의 상세는 기억해 둔 테스트 주문으로 답한다 */
+function idleNaver() {
+  const all = memo();
+  return {
+    ...fakeNaver("PAYED", []),
+    productOrders: async (ids) => ids.map((id) => {
+      const orderId = id.replace(/-\d+$/, "");
+      const o = all[orderId];
+      return { order: { orderId }, productOrder: { productOrderId: id, productOrderStatus: o?.canceled ? "CANCELED" : "PAYED", placeOrderStatus: "NOT_YET" } };
+    }),
+  };
+}
+
 function orderDetails(orderId, o, status, extra = {}) {
   const payDate = o.paidAt;
   return [
@@ -66,7 +80,11 @@ async function run(changeType, details) {
 const [cmd, target, ...rest] = process.argv.slice(2);
 const now = new Date();
 
-if (cmd === "pay") {
+if (cmd === "sync") {
+  log("새 변경 없이 1회 조회 (발주확인 대기 주문 처리)");
+  const r = await syncOnce({ naver: idleNaver(), brickrise, state: {}, log: (m) => log(`  ${m}`) });
+  log(`\n발주확인 ${r.confirmed}건, 실패 ${r.failed}건`);
+} else if (cmd === "pay") {
   const m = /^BR-(2D|3D)(05|10|15)-[A-Z0-9]{4}$/i.exec(target ?? "");
   if (!m) fail("주문 코드를 넣어 주세요. 예: node scripts/rehearsal.js pay BR-2D10-K7Q2 --qty 6");
   const size = Number(m[2]);
@@ -93,6 +111,7 @@ if (cmd === "pay") {
       productOrder: { claimType: "CANCEL", claimStatus: "CANCEL_REQUEST" },
       rest: { currentClaim: { cancel: { cancelReason: "INTENT_CHANGED", cancelDetailedReason: "리허설: 마음이 바뀌었어요" } } },
     }));
+    remember(target, { ...o, canceled: true });
     log(`\n취소 ${r.claimsSeen}건 처리. 작업지시서에 "작업하지 마세요" 경고가 떠요.`);
   } else if (cmd === "ship" || cmd === "deliver") {
     const delivered = cmd === "deliver";

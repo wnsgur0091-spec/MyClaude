@@ -112,6 +112,17 @@ export async function recordConfirmations(reports: ConfirmReport[]) {
   for (const r of reports) await store.updateConfirm(r.verificationId, r.ok ? "confirmed" : "failed", r.ok ? null : (r.error ?? "발주확인 실패"));
 }
 
+/**
+ * 연동 서버가 발주확인해야 할 주문: 자동·통과·발주확인 대기 (최근 7일).
+ * 관리자가 처리 대기에서 바른 코드로 재검증한 주문이 여기로 와서 자동 발주확인된다.
+ */
+export async function pendingConfirms() {
+  const since = new Date(Date.now() - 7 * 86400_000);
+  return (await getStore().listPendingConfirms(since, 50)).map((v) => ({
+    verificationId: v.id, orderId: v.naverOrderNo, productOrderIds: v.naverProductOrderIds,
+  }));
+}
+
 export type BridgeHeartbeat = { ok: boolean; ordersSeen?: number; polledTo?: string; error?: string | null; version?: string };
 export const BRIDGE_STATE_KEY = "naver-bridge";
 

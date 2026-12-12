@@ -15,7 +15,8 @@
 2. `product-orders/query`로 주문 상세(옵션 문구, 추가상품 수량, 금액, 배송 메모)를 받아 주문번호별로 묶습니다.
 3. 브릭라이즈 `POST /api/bridge/orders`로 보냅니다. 브릭라이즈가 주문 코드를 찾아 검증하고, 같은 주문은 다시 와도 한 번만 처리합니다.
 4. 통과한 주문만 `product-orders/confirm`으로 **발주확인**합니다(최대 30건씩). 고객 주문 상태가 "상품준비중"으로 바뀝니다. 판매자센터에서 이미 발주확인한 건은 건너뜁니다.
-5. 결과를 `POST /api/bridge/confirmations`로, 조회 상태를 `POST /api/bridge/heartbeat`로 보냅니다. 관리자 화면의 "마지막 동기화"가 이 신호입니다.
+5. 결과를 `POST /api/bridge/confirmations`로, 조회 상태를 `POST /api/bridge/heartbeat`로 보냅니다.
+6. `POST /api/bridge/pending-confirms`로 **발주확인 대기** 주문(관리자가 처리 대기에서 바른 코드로 재검증한 주문)을 받아 발주확인합니다. 이미 발주확인됐거나 결제 완료가 아닌 건은 네이버에 요청하지 않습니다. 관리자 화면의 "마지막 동기화"가 이 신호입니다.
 
 불일치(옵션·수량·금액, 코드 없음)는 발주확인하지 않고 관리자 화면의 **처리 대기**에 올라갑니다.
 
@@ -55,6 +56,7 @@
 | `node scripts/rehearsal.js cancel TEST…` | 발송 전 취소 요청 → 자동 승인 | "취소됨", 작업지시서 "작업하지 마세요" |
 | `node scripts/rehearsal.js return TEST…` | 발송 후 단순 변심 반품 → 자동 거부 | 거부 사유 문구가 화면(터미널)에 출력 |
 | `node scripts/rehearsal.js return TEST… broken` | 파손 반품 → 관리자 판단 | "취소·반품·교환 요청" 목록 |
+| `node scripts/rehearsal.js pay BR-…(한 글자 바꿔) --qty 6` → 관리자 화면 후보에서 "이 코드로 재검증" → `node scripts/rehearsal.js sync` | 코드 오타 → 후보 코드 → 재검증 → 자동 발주확인 | 처리 대기 후보 → "자동 · 통과 · 발주확인 완료" |
 
 - `TEST…`는 `pay`가 출력한 테스트 주문번호입니다. 한 코드는 한 번만 통과하므로 시나리오마다 새 코드를 받으세요 (같은 사진·옵션이면 같은 코드가 나오니 크기를 바꿔 가며).
 - 리허설 주문은 실제 DB에 `TEST`로 시작하는 주문번호로 남습니다. 처리 대기는 '처리 완료'로 닫으면 됩니다.

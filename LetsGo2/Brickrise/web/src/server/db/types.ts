@@ -130,6 +130,8 @@ export interface Store {
   /** 아직 안 쓴 코드만 사용 처리. 이미 쓰였으면 false */
   markCodeUsed(code: string, orderId: string, at: Date): Promise<boolean>;
   listOrderCodes(limit: number): Promise<OrderCode[]>;
+  /** from~to 사이에 발급되고 아직 쓰이지 않은 코드 (코드 오타 후보 찾기) */
+  listUnusedCodes(from: Date, to: Date, limit: number): Promise<OrderCode[]>;
 
   saveVerification(v: OrderVerification): Promise<void>;
   listVerifications(limit: number): Promise<OrderVerification[]>;
@@ -140,6 +142,8 @@ export interface Store {
   resolveVerification(id: string, at: Date): Promise<boolean>;
   /** 처리 대기: 불일치·코드 없음(미해결) + 발주확인 실패 */
   listPending(limit: number): Promise<OrderVerification[]>;
+  /** 연동 서버가 발주확인해야 할 검증 (자동·통과·발주확인 대기, 처리 대기 재검증 포함) */
+  listPendingConfirms(since: Date, limit: number): Promise<OrderVerification[]>;
   countVerificationsSince(since: Date): Promise<number>;
 
   /** 같은 상품주문·같은 클레임 상태는 한 번만 저장. 이미 있으면 기존 것을 돌려준다 */

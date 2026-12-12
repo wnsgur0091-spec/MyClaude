@@ -131,3 +131,15 @@ table.list td.num,table.list th.num{text-align:right}
 .stat-card.bad{border-color:var(--bad);background:var(--bad-soft)}
 .grid-verify{grid-template-columns:minmax(0,400px) minmax(0,1fr)}
 @media (max-width:860px){.grid-verify{grid-template-columns:minmax(0,1fr)}}
+
+/* 처리 대기: 코드 후보 */
+.cands{background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:12px;margin:4px 0 8px}
+.cand-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:10px}
+.cand{display:flex;gap:12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px}
+.cand-view{flex:none;width:220px;display:flex;align-items:center;justify-content:center;background:#fff;border-radius:8px}
+.cand-body{min-width:0;display:flex;flex-direction:column;gap:2px}
+.cand-typed{display:flex;gap:8px;margin-top:10px;max-width:520px}
+.cand-typed input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px}
+a.btn{text-decoration:none;text-align:center}
+@media (max-width:640px){.cand{flex-direction:column}.cand-view{width:100%}.cand-list{grid-template-columns:1fr}}
+.cand-big{position:absolute;left:-10000px;top:0;width:600px;pointer-events:none}

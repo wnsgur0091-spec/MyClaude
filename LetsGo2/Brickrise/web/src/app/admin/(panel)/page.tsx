@@ -1,7 +1,10 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { VerifyForm } from "@/components/admin/VerifyForm";
 import { ResolveButton } from "@/components/admin/ResolveButton";
 import { AutoRefresh } from "@/components/admin/AutoRefresh";
+import { CodeCandidates, type CandidateView } from "@/components/admin/CodeCandidates";
+import { candidatesFor, isCodeProblem } from "@/server/candidates";
 import { BRIDGE_STATE_KEY } from "@/server/bridge";
 import { cancelWarning } from "@/server/claims";
 import { DISPATCH_DUE_DAYS, DISPATCH_WARN_DAYS, summarizeShipment } from "@/server/shipments";
@@ -68,6 +71,19 @@ export default async function AdminHome() {
   // 발송 기한 경고는 주문 연동 서버가 연결된 뒤에만 (송장 정보는 연동 서버가 가져오므로)
   const overdue = bridge ? await store.listOverdueDispatch(new Date(+now - DISPATCH_WARN_DAYS * 86400_000), 50) : [];
   const pendingCount = pending.length + claims.length + overdue.length;
+
+  // 코드 문제로 대기 중인 주문: 비슷한 미사용 코드 후보와 그 시안
+  const cands = await candidatesFor(pending);
+  const draftIds = [...new Set([...cands.values()].flat().map((c) => c.draftId))];
+  const drafts = new Map((await Promise.all(draftIds.map((id) => store.getDraft(id)))).filter((d) => d !== null).map((d) => [d!.id, d!]));
+  const candView = (id: string): CandidateView[] => (cands.get(id) ?? []).map((c) => {
+    const d = drafts.get(c.draftId);
+    return {
+      code: c.code, option: optionLabel(c.type, c.size), blockCount: c.blockCount, blockQty: c.blockQty, payment: won(c.paymentTotal),
+      issuedAt: fmt(c.createdAt), sameOption: c.sameOption, sameQty: c.sameQty, sameAmount: c.sameAmount, distance: c.distance,
+      model: d?.model ?? null, flat: (d?.type ?? c.type) === "flat",
+    };
+  });
   const last = bridge?.value.lastSeenAt ? new Date(bridge.value.lastSeenAt) : null;
   const minsAgo = last ? Math.floor((+now - +last) / 60000) : null;
   const syncBad = minsAgo === null || minsAgo > STALE_MIN || !!bridge?.value.lastError;
@@ -158,15 +174,24 @@ export default async function AdminHome() {
                   const title = v.confirmStatus === "failed" ? "발주확인 실패" : bad?.title ?? "불일치";
                   const msg = v.confirmStatus === "failed" ? `${v.confirmError ?? ""} 판매자센터에서 직접 발주확인해 주세요.` : bad?.message ?? "";
                   return (
-                    <tr key={v.id}>
-                      <td>{fmt(v.createdAt)}</td>
-                      <td>{sourceBadge(v)}</td>
-                      <td className="mono">{v.naverOrderNo || "-"}</td>
-                      <td className="mono">{v.code || "-"}</td>
-                      <td><span className="badge bad">{title}</span></td>
-                      <td style={{ whiteSpace: "normal", minWidth: 260 }} className="small">{msg}</td>
-                      <td><ResolveButton id={v.id} /></td>
-                    </tr>
+                    <Fragment key={v.id}>
+                      <tr>
+                        <td>{fmt(v.createdAt)}</td>
+                        <td>{sourceBadge(v)}</td>
+                        <td className="mono">{v.naverOrderNo || "-"}</td>
+                        <td className="mono">{v.code || "-"}</td>
+                        <td><span className="badge bad">{title}</span></td>
+                        <td style={{ whiteSpace: "normal", minWidth: 260 }} className="small">{msg}</td>
+                        <td><ResolveButton id={v.id} /></td>
+                      </tr>
+                      {isCodeProblem(v) && (
+                        <tr>
+                          <td colSpan={7} style={{ whiteSpace: "normal", paddingTop: 0 }}>
+                            <CodeCandidates verificationId={v.id} auto={v.source === "bridge"} candidates={candView(v.id)} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
                   );
                 })}
               </tbody>

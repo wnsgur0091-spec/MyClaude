@@ -113,6 +113,16 @@ export class PostgresStore implements Store {
     const rows = await sql`UPDATE order_verifications SET resolved_at = ${at} WHERE id = ${id} AND resolved_at IS NULL RETURNING id`;
     return rows.length === 1;
   }
+  async listPendingConfirms(since: Date, limit: number) {
+    const sql = await this.q();
+    return (await sql`SELECT * FROM order_verifications WHERE source = 'bridge' AND passed AND confirm_status = 'pending' AND created_at >= ${since}
+      ORDER BY created_at LIMIT ${limit}`).map(toVerification);
+  }
+  async listUnusedCodes(from: Date, to: Date, limit: number) {
+    const sql = await this.q();
+    return (await sql`SELECT * FROM order_codes WHERE used_at IS NULL AND created_at >= ${from} AND created_at <= ${to}
+      ORDER BY created_at DESC LIMIT ${limit}`).map(toCode);
+  }
   async listPending(limit: number) {
     const sql = await this.q();
     return (await sql`SELECT * FROM order_verifications WHERE resolved_at IS NULL AND (passed = false OR confirm_status = 'failed')
