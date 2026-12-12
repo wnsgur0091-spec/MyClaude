@@ -37,7 +37,7 @@ export function runChecks(oc: OrderCode | null, paid: PaidInfo, now: Date): Chec
   const entered = normalizeCode(paid.code);
 
   if (!oc || !parseCode(entered)) {
-    out.push({ key: "code", ok: false, title: "등록되지 않은 코드", message: `입력된 코드 '${entered || "(빈칸)"}'는 발급 기록에 없어요. 아래 후보 코드의 시안 이미지를 네이버 톡톡으로 보내 고객에게 확인한 뒤 재검증해 주세요.` });
+    out.push({ key: "code", ok: false, title: "등록되지 않은 코드", message: `입력된 코드 '${entered || "(빈칸)"}'는 발급 기록에 없어요. 네이버 톡톡으로 고객에게 사진 내용·만든 시각을 물어 아래 후보 시안과 비교한 뒤 재검증해 주세요.` });
     return out;
   }
   if (oc.usedAt) {
