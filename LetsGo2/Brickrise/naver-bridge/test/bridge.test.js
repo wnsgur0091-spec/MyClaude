@@ -35,6 +35,7 @@ function fakes({ results, placeOk = [] } = {}) {
   };
   const brickrise = {
     post: async (path, body) => {
+      if (path === "/api/bridge/pending-confirms") return { items: [] }; 
       calls.posts.push([path, body]);
       return path === "/api/bridge/orders" ? { results } : { ok: true };
     },
@@ -74,7 +75,7 @@ test("이미 판매자센터에서 발주확인한 상품주문은 다시 요청
 test("조회 범위는 이전 위치보다 10분 겹치고, 24시간씩 나눈다", async () => {
   const ranges = [];
   const naver = { changedSince: async (from, to) => { ranges.push([from.toISOString(), to.toISOString()]); return []; } };
-  await syncOnce({ naver, brickrise: {}, state: { cursor: "2026-12-08T00:10:00.000Z" }, now: new Date("2026-12-10T00:00:00Z") });
+  await syncOnce({ naver, brickrise: { post: async () => ({ items: [] }) }, state: { cursor: "2026-12-08T00:10:00.000Z" }, now: new Date("2026-12-10T00:00:00Z") });
   assert.deepEqual(ranges, [
     ["2026-12-08T00:00:00.000Z", "2026-12-09T00:00:00.000Z"],
     ["2026-12-09T00:00:00.000Z", "2026-12-10T00:00:00.000Z"],
@@ -142,6 +143,7 @@ test("취소 요청은 승인, 단순 변심 반품은 거부를 실행하고 �
     rejectReturn: async (id, reason) => { calls.reject.push([id, reason]); return { ok: false, error: "104417 이미 처리됨" }; },
   };
   const brickrise = { post: async (path, body) => {
+    if (path === "/api/bridge/pending-confirms") return { items: [] }; 
     calls.posts.push([path, body]);
     return path === "/api/bridge/claims"
       ? { instructions: [{ claimId: "C1", productOrderId: "P1", action: "approve_cancel" }, { claimId: "C2", productOrderId: "P2", action: "reject_return", rejectReason: "맞춤 제작" }] }
@@ -194,11 +196,41 @@ test("발송 처리(송장 등록)는 DRY_RUN이어도 브릭라이즈에 택배
       { order: { orderId: "O1" }, productOrder: { productOrderId: "P2", productOrderStatus: "DELIVERING" }, delivery: {} },
     ],
   };
-  const brickrise = { post: async (path, body) => { posts.push([path, body]); return { ok: true }; } };
+  const brickrise = { post: async (path, body) => { if (path === "/api/bridge/pending-confirms") return { items: [] }; posts.push([path, body]); return { ok: true }; } };
   const r = await syncOnce({ naver, brickrise, state: {}, dryRun: true });
   assert.equal(r.shipmentsSeen, 1);
   assert.deepEqual(posts, [["/api/bridge/shipments", { shipments: [
     { orderId: "O1", productOrderId: "P1", deliveryCompany: "CJGLS", trackingNumber: "123456789012", sendDate: "2026-12-11T14:00:00.000+09:00", deliveredDate: null },
   ] }]]);
   assert.deepEqual(toBridgeShipments([{ productOrder: { productOrderId: "X" }, delivery: {} }]), []);
+});
+
+test("발주확인 대기(관리자 재검증) 주문을 발주확인하고, 이미 확인됐거나 취소된 건은 네이버에 요청하지 않는다", async () => {
+  const calls = { confirm: [], posts: [] };
+  const naver = {
+    changedSince: async () => [],
+    productOrders: async (ids) => ids.map((id) => ({ productOrder: {
+      productOrderId: id,
+      productOrderStatus: id.startsWith("C") ? "CANCELED" : "PAYED",
+      placeOrderStatus: id === "A2" ? "OK" : "NOT_YET",
+    } })),
+    confirm: async (ids) => { calls.confirm.push(ids); return { success: ids, fail: [] }; },
+  };
+  const brickrise = { post: async (path, body) => {
+    calls.posts.push([path, body]);
+    return path === "/api/bridge/pending-confirms"
+      ? { items: [{ verificationId: "V1", orderId: "O1", productOrderIds: ["A1", "A2"] }, { verificationId: "V2", orderId: "O2", productOrderIds: ["C1"] }] }
+      : { ok: true };
+  } };
+  const r = await syncOnce({ naver, brickrise, state: {} });
+  assert.deepEqual(calls.confirm, [["A1"]]);
+  assert.equal(r.confirmed, 1);
+  assert.equal(r.failed, 1);
+  const [, report] = calls.posts.at(-1);
+  assert.deepEqual(report.results.map((x) => [x.verificationId, x.ok]), [["V1", true], ["V2", false]]);
+
+  calls.confirm.length = 0; calls.posts.length = 0;
+  await syncOnce({ naver, brickrise, state: {}, dryRun: true });
+  assert.deepEqual(calls.confirm, []);
+  assert.deepEqual(calls.posts.map(([p]) => p), ["/api/bridge/pending-confirms"]);
 });

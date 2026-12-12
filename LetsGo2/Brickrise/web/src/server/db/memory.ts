@@ -50,7 +50,7 @@ export class MemoryStore implements Store {
   }
   async getVerification(id: string) { return this.verifications.find((v) => v.id === id) ?? null; }
   async findBridgeVerification(naverOrderNo: string) {
-    return this.verifications.find((v) => v.source === "bridge" && v.naverOrderNo === naverOrderNo) ?? null;
+    return this.verifications.findLast((v) => v.source === "bridge" && v.naverOrderNo === naverOrderNo) ?? null;
   }
   async updateConfirm(id: string, status: OrderVerification["confirmStatus"], error: string | null) {
     const v = this.verifications.find((x) => x.id === id);
@@ -61,6 +61,15 @@ export class MemoryStore implements Store {
     if (!v || v.resolvedAt) return false;
     v.resolvedAt = at;
     return true;
+  }
+  async listPendingConfirms(since: Date, limit: number) {
+    return this.verifications
+      .filter((v) => v.source === "bridge" && v.passed && v.confirmStatus === "pending" && v.createdAt >= since)
+      .sort((a, b) => +a.createdAt - +b.createdAt).slice(0, limit);
+  }
+  async listUnusedCodes(from: Date, to: Date, limit: number) {
+    return [...this.codes.values()].filter((c) => !c.usedAt && c.createdAt >= from && c.createdAt <= to)
+      .sort((a, b) => +b.createdAt - +a.createdAt).slice(0, limit);
   }
   async listPending(limit: number) {
     return this.verifications

@@ -3,6 +3,7 @@
  *  - 결제 완료 → 브릭라이즈 검증 → 통과하면 발주확인
  *  - 취소·반품·교환 요청 → 브릭라이즈 환불 규칙 → 발송 전 취소는 승인, 발송 후 단순 변심 반품은 거부, 나머지는 관리자 판단
  *  - 발송 처리(판매자센터 송장 입력)·구매확정 → 브릭라이즈에 택배사·송장번호 기록 (관리자 화면 "발송 완료")
+ *  - 발주확인 대기 (관리자가 처리 대기에서 바른 코드로 재검증한 주문 등) → 발주확인
  *
  *   네이버 ─(결제 완료 주문)→ naver-bridge ─(주문 내용)→ 브릭라이즈 서버: 4단계 검증
  *   네이버 ←(발주확인)─ naver-bridge ←(발주확인할 상품주문번호)─ 브릭라이즈 서버
@@ -83,6 +84,39 @@ export function toBridgeShipments(details) {
 }
 
 /**
+ * 브릭라이즈가 발주확인을 기다리는 주문(관리자 재검증 등)을 받아 발주확인한다.
+ * 이미 발주확인됐거나(판매자센터에서 직접) 결제 완료가 아니면(취소 등) 네이버를 부르지 않는다.
+ * @returns {{ confirmed: number, failed: number }}
+ */
+export async function confirmPending({ naver, brickrise, dryRun = false, skip = new Set(), log = () => {} }) {
+  const { items } = await brickrise.post("/api/bridge/pending-confirms", {});
+  const todo = (items ?? []).filter((i) => !skip.has(i.verificationId) && (i.productOrderIds ?? []).length);
+  if (!todo.length) return { confirmed: 0, failed: 0 };
+  if (dryRun) { for (const i of todo) log(`[DRY_RUN] 발주확인 대기 생략 ${i.orderId}`); return { confirmed: 0, failed: 0 }; }
+  const details = new Map((await naver.productOrders(todo.flatMap((i) => i.productOrderIds))).map((d) => [d.productOrder?.productOrderId, d.productOrder ?? {}]));
+  const reports = [];
+  let confirmed = 0, failed = 0;
+  for (const i of todo) {
+    const pos = i.productOrderIds.map((id) => details.get(id) ?? { productOrderId: id });
+    const notPaid = pos.filter((po) => po.productOrderStatus && po.productOrderStatus !== "PAYED");
+    if (notPaid.length) {
+      failed++;
+      reports.push({ verificationId: i.verificationId, ok: false, error: `결제 완료 상태가 아니에요 (${notPaid.map((po) => po.productOrderStatus).join(", ")}). 판매자센터에서 확인해 주세요.` });
+      log(`발주확인 대기 건 상태 이상 ${i.orderId}`);
+      continue;
+    }
+    const ids = pos.filter((po) => po.placeOrderStatus !== "OK").map((po) => po.productOrderId);
+    const res = ids.length ? await naver.confirm(ids) : { success: [], fail: [] };
+    const ok = res.fail.length === 0;
+    if (ok) confirmed++; else failed++;
+    reports.push({ verificationId: i.verificationId, ok, error: ok ? null : res.fail.map((f) => `${f.productOrderId} ${f.code ?? ""} ${f.message ?? ""}`.trim()).join("; ") });
+    log(ok ? `발주확인 완료(재검증) ${i.orderId}` : `발주확인 실패(재검증) ${i.orderId}: ${reports.at(-1).error}`);
+  }
+  await brickrise.post("/api/bridge/confirmations", { results: reports });
+  return { confirmed, failed };
+}
+
+/**
  * @param {{ naver, brickrise, state: { cursor?: string }, now?: Date, dryRun?: boolean, startFrom?: string, log?: Function }} ctx
  * @returns {{ cursor: string, ordersSeen: number, confirmed: number, failed: number, claimsSeen: number, shipmentsSeen: number }}
  */
@@ -99,7 +133,10 @@ export async function syncOnce({ naver, brickrise, state, now = new Date(), dryR
       else if (SHIP_CHANGES.has(s.lastChangedType)) shipIds.add(s.productOrderId);
     }
   }
-  if (paidIds.size === 0 && claimIds.size === 0 && shipIds.size === 0) return { cursor: now.toISOString(), ordersSeen: 0, confirmed: 0, failed: 0, claimsSeen: 0, shipmentsSeen: 0 };
+  if (paidIds.size === 0 && claimIds.size === 0 && shipIds.size === 0) {
+    const p = await confirmPending({ naver, brickrise, dryRun, log });
+    return { cursor: now.toISOString(), ordersSeen: 0, confirmed: p.confirmed, failed: p.failed, claimsSeen: 0, shipmentsSeen: 0 };
+  }
 
   // 2) 상세 조회 (결제·클레임·발송 한 번에)
   const details = await naver.productOrders([...new Set([...paidIds, ...claimIds, ...shipIds])]);
@@ -109,12 +146,14 @@ export async function syncOnce({ naver, brickrise, state, now = new Date(), dryR
 
   // 3) 결제 완료 → 브릭라이즈 검증 → 통과한 주문 발주확인
   let confirmed = 0, failed = 0;
+  const handled = new Set();
   if (orders.length) {
     const alreadyOk = new Set(orders.flatMap((o) => o.items.filter((i) => i.placeOrderStatus === "OK").map((i) => i.productOrderId)));
     log(`결제 완료 주문 ${orders.length}건`);
     const { results } = await brickrise.post("/api/bridge/orders", { orders });
     const reports = [];
     for (const r of results ?? []) {
+      if (r.verificationId) handled.add(r.verificationId);
       if (!r.passed) { log(`검증 불일치 ${r.orderId}: ${r.reason}`); continue; }
       if ((r.confirmProductOrderIds ?? []).length === 0) continue; // 이미 처리된 주문
       const ids = r.confirmProductOrderIds.filter((id) => !alreadyOk.has(id));
@@ -152,6 +191,10 @@ export async function syncOnce({ naver, brickrise, state, now = new Date(), dryR
     log(`발송·배송 변경 ${shipments.length}건`);
     await brickrise.post("/api/bridge/shipments", { shipments });
   }
+
+  // 6) 발주확인 대기 (관리자 재검증 등). 이번 조회에서 이미 다룬 주문은 건너뜀
+  const p = await confirmPending({ naver, brickrise, dryRun, skip: handled, log });
+  confirmed += p.confirmed; failed += p.failed;
 
   return { cursor: now.toISOString(), ordersSeen: orders.length, confirmed, failed, claimsSeen: claims.length, shipmentsSeen: shipments.length };
 }
