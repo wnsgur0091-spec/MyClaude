@@ -142,4 +142,3 @@ table.list td.num,table.list th.num{text-align:right}
 .cand-typed input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px}
 a.btn{text-decoration:none;text-align:center}
 @media (max-width:640px){.cand{flex-direction:column}.cand-view{width:100%}.cand-list{grid-template-columns:1fr}}
-.cand-big{position:absolute;left:-10000px;top:0;width:600px;pointer-events:none}

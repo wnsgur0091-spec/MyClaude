@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { BrickCanvas } from "@/components/BrickCanvas";
@@ -13,7 +13,8 @@ export type CandidateView = {
 
 /**
  * 처리 대기(코드 문제) 아래에 붙는 후보 코드 목록.
- * 시안 이미지를 저장해 톡톡으로 보내고, 고객이 맞다고 하면 '이 코드로 재검증'.
+ * 시안은 관리자만 본다. 후보가 다른 고객의 것일 수 있으므로 시안 이미지는 고객에게 보내지 않는다(초상권·개인정보).
+ * 톡톡으로 고객에게 사진 내용·시안을 만든 시각·옵션을 물어 관리자 화면의 시안과 비교한 뒤 '이 코드로 재검증'.
  */
 export function CodeCandidates({ verificationId, auto, candidates }: { verificationId: string; auto: boolean; candidates: CandidateView[] }) {
   const router = useRouter();
@@ -44,8 +45,9 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
     <div className="cands">
       <div className="small" style={{ marginBottom: 8 }}>
         {candidates.length
-          ? <>결제 내용과 비슷한 <b>미사용 코드</b>예요. 시안 이미지를 저장해 톡톡으로 보내고, 고객이 맞다고 하면 재검증하세요.</>
-          : <>결제 내용과 맞는 미사용 코드를 찾지 못했어요. 톡톡으로 고객에게 사진·옵션을 확인해 주세요.</>}
+          ? <>결제 내용과 비슷한 <b>미사용 코드</b>예요. 톡톡으로 고객에게 <b>어떤 사진으로 만들었는지, 언제쯤 만들었는지</b> 물어 아래 시안과 비교한 뒤 재검증하세요.</>
+          : <>결제 내용과 맞는 미사용 코드를 찾지 못했어요. 톡톡으로 고객에게 사진 내용·만든 시각·옵션을 물어 확인해 주세요.</>}
+        <br /><b>시안 이미지는 고객에게 보내지 마세요.</b> 후보가 다른 고객의 시안일 수 있어요.
       </div>
       {candidates.length > 0 && (
         <div className="cand-list">
@@ -61,37 +63,19 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
 }
 
 function Candidate({ c, busy, onPick }: { c: CandidateView; busy: boolean; onPick: () => void }) {
-  const box = useRef<HTMLDivElement>(null);
-  const save = () => {
-    // 톡톡으로 보낼 큰 이미지 (숨겨 둔 600×450 캔버스)
-    const cv = box.current?.querySelector<HTMLCanvasElement>(".cand-big canvas");
-    if (!cv) return;
-    // 흰 배경을 깔아 톡톡에서 잘 보이게 저장
-    const out = document.createElement("canvas");
-    out.width = cv.width; out.height = cv.height;
-    const ctx = out.getContext("2d")!;
-    ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, out.width, out.height); ctx.drawImage(cv, 0, 0);
-    const a = document.createElement("a");
-    a.href = out.toDataURL("image/png"); a.download = `brickrise-${c.code}.png`;
-    document.body.appendChild(a); a.click(); a.remove();
-  };
   const tags = [
     c.sameOption && "옵션 같음", c.sameQty && "수량 같음", c.sameAmount && "금액 같음",
     c.distance !== null && c.distance <= 2 && (c.distance === 0 ? "입력 코드와 같음" : `입력 코드와 ${c.distance}글자 차이`),
   ].filter(Boolean) as string[];
   return (
     <div className="cand">
-      <div ref={box} className="cand-view">
-        {c.model ? <BrickCanvas model={c.model} flat={c.flat} rot={3} width={220} height={165} /> : <span className="small">시안 없음</span>}
-        {c.model && <div className="cand-big" aria-hidden="true"><BrickCanvas model={c.model} flat={c.flat} rot={3} width={600} height={450} /></div>}
-      </div>
+      <div className="cand-view">{c.model ? <BrickCanvas model={c.model} flat={c.flat} rot={3} width={220} height={165} /> : <span className="small">시안 없음</span>}</div>
       <div className="cand-body">
         <div className="mono" style={{ fontWeight: 700 }}>{c.code}</div>
         <div className="small">{c.option} · 블럭 {c.blockCount.toLocaleString()}개 (10개 × {c.blockQty}) · {c.payment}</div>
         <div className="small">발급 {c.issuedAt}</div>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "4px 0" }}>{tags.map((t) => <span key={t} className="badge ok">{t}</span>)}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-          <button type="button" className="btn ghost sm" onClick={save} disabled={!c.model}>시안 이미지 저장</button>
           <Link className="btn ghost sm" href={`/admin/orders/${encodeURIComponent(c.code)}`} target="_blank">작업지시서</Link>
           <button type="button" className="btn sm" disabled={busy} onClick={onPick}>이 코드로 재검증</button>
         </div>
