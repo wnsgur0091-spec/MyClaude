@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>브릭라이즈 진행 현황</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  :root { --ink:#1d2433; --sub:#5b6476; --line:#dfe3ea; --soft:#f4f6f9; --accent:#2f6fd6; --ok:#1f8a4c; --warn:#b26a00; --bad:#c0392b; }
+  * { box-sizing: border-box; }
+  body { font-family: "IBM Plex Sans KR", sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.55; margin: 0; background: #fff; }
+  h1 { font-size: 20pt; margin: 0 0 2px; letter-spacing: -0.02em; }
+  .meta { color: var(--sub); font-size: 9.5pt; margin-bottom: 14px; }
+  h2 { font-size: 12.5pt; margin: 18px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  h3 { font-size: 10.6pt; margin: 10px 0 4px; break-after: avoid; }
+  p { margin: 4px 0; }
+  ul { margin: 4px 0; padding-left: 18px; }
+  li { margin: 1px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 9.4pt; break-inside: auto; }
+  th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  tr { break-inside: avoid; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 4px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--soft); }
+  .card b { display: block; font-size: 9pt; color: var(--sub); font-weight: 500; }
+  .card span { font-size: 10.6pt; font-weight: 600; }
+  .tag { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 8.6pt; font-weight: 600; white-space: nowrap; }
+  .done { background: #e3f4ea; color: var(--ok); }
+  .doing { background: #fff3dc; color: var(--warn); }
+  .todo { background: #eceff4; color: var(--sub); }
+  .need { background: #fde8e6; color: var(--bad); }
+  .flow { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 6px 0; font-size: 9pt; }
+  .flow span { border: 1px solid var(--line); border-radius: 6px; padding: 3px 7px; background: #fff; }
+  .flow i { color: var(--sub); font-style: normal; }
+  .note { border-left: 3px solid var(--accent); background: #eef4fd; padding: 6px 10px; margin: 8px 0; font-size: 9.4pt; }
+  .warnbox { border-left: 3px solid var(--warn); background: #fff7e8; padding: 6px 10px; margin: 8px 0; font-size: 9.4pt; }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 9pt; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .pb { break-before: page; }
+  .foot { color: var(--sub); font-size: 8.6pt; margin-top: 14px; }
+</style>
+</head>
+<body>
+
+<h1>브릭라이즈 진행 현황</h1>
+<div class="meta">회의 자료 · 2026년 12월 12일 · 사진 1장으로 만드는 맞춤 블럭 키트 (네이버 스마트스토어 판매)</div>
+
+<div class="grid">
+  <div class="card"><b>브릭라이즈 사이트</b><span>테스트 운영 중</span><br><span class="mono">brickrise.vercel.app</span></div>
+  <div class="card"><b>스마트스토어</b><span>개설 완료</span><br>'브릭라이즈-테스트' · 상품 등록 중</div>
+  <div class="card"><b>주문 연동 서버</b><span>개발 완료</span><br>네이버 클라우드 설치 대기</div>
+  <div class="card"><b>생성형 AI (3D)</b><span>팀원 개발 중</span><br>웹은 임시 생성기로 연결</div>
+</div>
+
+<h2>1. 이번 기간 진행 요약</h2>
+<table>
+  <tr><th style="width:24%">항목</th><th>내용</th><th style="width:12%">상태</th></tr>
+  <tr><td>스토어 개설</td><td>팀원 스토어 연동 계획을 취소하고, 운영자 본인 명의 <b>개인 판매자 '브릭라이즈-테스트'</b> 가입. 고객확인제도 승인 완료. 통합매니저 = 운영자</td><td><span class="tag done">완료</span></td></tr>
+  <tr><td>상품 등록</td><td>옵션 6개·직접입력형 '주문 코드'·추가상품 '블럭 10개'·배송비·주문제작 설정 (3장 참고)</td><td><span class="tag doing">진행 중</span></td></tr>
+  <tr><td>사이트·관리자 수동 테스트</td><td>시안 생성 → 주문 코드 발급 → 관리자 수동 검증 → 작업지시서 확인. 검증 후 목록이 바로 갱신되지 않던 문제 수정</td><td><span class="tag done">완료</span></td></tr>
+  <tr><td>주문 연동 서버 (naver-bridge)</td><td>자동 검증·발주확인, 취소 자동 승인, 단순 변심 반품 자동 거부, <b>발송(송장) 기록·발송 기한 경고</b> 추가</td><td><span class="tag done">개발 완료</span></td></tr>
+  <tr><td>리허설 도구</td><td>스토어 없이 연동 흐름 전체를 시험하는 스크립트. 결제·불일치·발송·배송 완료·취소·반품 시나리오 확인</td><td><span class="tag done">완료</span></td></tr>
+  <tr><td>홍보물</td><td>상세페이지(통 이미지 1장), 대표 이미지, 등록 문구 초안. 환불 규칙 문구 반영</td><td><span class="tag done">완료</span></td></tr>
+</table>
+
+<h2>2. 확정된 결정</h2>
+<div class="two">
+<div>
+<h3>상품·가격</h3>
+<ul>
+  <li>블럭: 컬러스토리 S06 디폼블럭 8mm 16색 (개당 약 7.47원), 조립용 망치 1개 동봉</li>
+  <li>기본 제작비 5 / 10 / 15cm = <b>16,900 / 19,900 / 23,900원</b> (평면·입체 같음)</li>
+  <li>추가상품 '블럭 10개' = 150원, 수량 = 블럭 수 ÷ 10 (올림)</li>
+  <li>배송비 3,000원 고객 부담. 결제 금액 = 기본 + 블럭 10개 × 150 + 3,000</li>
+  <li>예) 평면 10cm, 블럭 59개 → 23,800원</li>
+  <li>발송: 결제 확인 후 2~5일 안에 제작·발송</li>
+</ul>
+</div>
+<div>
+<h3>취소·환불</h3>
+<ul>
+  <li><b>택배 발송 전</b>(결제 완료·상품준비중): 취소·전액 환불. 연동 서버가 자동 승인</li>
+  <li><b>택배 발송 후</b>: 맞춤 제작이라 단순 변심 반품·환불 불가. 자동 거부(안내 문구 전송)</li>
+  <li>파손·누락·오배송, 교환: 자동 처리하지 않고 관리자가 톡톡 확인 후 처리</li>
+  <li><b>발송 규칙</b>: 택배를 넘기는 그 자리에서 바로 판매자센터에 송장 등록. 넘기기 전 작업지시서 취소 경고 확인</li>
+</ul>
+</div>
+</div>
+<h3>운영 구조</h3>
+<ul>
+  <li>사이트·DB·사진 저장: Vercel (Next.js, Postgres, Blob)</li>
+  <li>주문 연동 서버: <b>네이버 클라우드</b> 소형 서버 + 고정 공인 IP (커머스 API는 등록한 국내 IP에서만 호출 가능), <b>1분마다</b> 조회</li>
+  <li>고객 알림은 따로 보내지 않음: 발주확인 → 고객 화면 '상품준비중', 송장 등록 → 네이버 배송 알림</li>
+</ul>
+
+<h2 class="pb">3. 주문 처리 흐름</h2>
+<div class="flow">
+  <span>고객: 사이트에서 사진 → 무료 시안</span><i>→</i><span>주문 코드 발급</span><i>→</i><span>스토어에서 옵션·수량·코드 입력 후 결제</span><i>→</i><span>연동 서버가 1분 안에 가져옴</span><i>→</i><span>4단계 자동 검증</span><i>→</i><span>통과: 자동 발주확인 (상품준비중)</span><i>→</i><span>작업지시서로 피킹·포장</span><i>→</i><span>송장 등록 → "발송 완료"</span>
+</div>
+<table>
+  <tr><th style="width:26%">상황</th><th>자동 처리</th><th style="width:30%">관리자 화면</th></tr>
+  <tr><td>검증 통과</td><td>발주확인</td><td>최근 검증 "자동 · 통과 · 발주확인 완료"</td></tr>
+  <tr><td>옵션·수량·금액 불일치, 코드 없음</td><td>발주확인 안 함</td><td>처리 대기 → 톡톡 안내 후 '처리 완료'</td></tr>
+  <tr><td>발송 전 취소 요청</td><td>자동 승인 → 전액 환불</td><td>"취소됨", 작업지시서 "작업하지 마세요"</td></tr>
+  <tr><td>발송 후 단순 변심 반품</td><td>자동 거부</td><td>기록만</td></tr>
+  <tr><td>파손·누락 반품, 교환</td><td>없음</td><td>'취소·반품·교환 요청' 목록</td></tr>
+  <tr><td>송장 등록 / 배송 완료</td><td>택배사·송장번호 기록</td><td>"발송 완료" / "배송 완료"</td></tr>
+  <tr><td>검증 후 4일째 송장 없음</td><td>없음</td><td>처리 대기 "발송 기한 임박·초과"</td></tr>
+  <tr><td>연동 서버 멈춤</td><td>-</td><td>"마지막 동기화" 30분 넘으면 경고 → 수동 검증으로 전환</td></tr>
+</table>
+<p style="font-size:9.2pt;color:var(--sub)">관리자 목록은 검증·처리 시 바로, 그 외에는 60초마다(탭을 보고 있을 때) 자동 새로고침됩니다.</p>
+
+<h2>4. 상품 등록 설정 (진행 중)</h2>
+<table>
+  <tr><th style="width:24%">항목</th><th>설정</th></tr>
+  <tr><td>옵션 (단독형)</td><td>"형태·크기": 평면 5cm / 평면 10cm / 평면 15cm / 입체 5cm / 입체 10cm / 입체 15cm, 옵션가 0 / +3,000 / +7,000. <b>이름은 글자까지 똑같이</b> (연동 서버가 읽음)</td></tr>
+  <tr><td>직접입력형 옵션</td><td>"주문 코드" (필수). 안내: 브릭라이즈 사이트에서 받은 주문 코드 (예: BR-3D10-K7Q2)</td></tr>
+  <tr><td>추가상품</td><td><b>블럭 10개</b>, 150원</td></tr>
+  <tr><td>재고</td><td>옵션 각 999, 추가상품 '블럭 10개' 99,999 (주문 1건에 수십~수백 개씩 줄어듦). 추가상품 최대 구매 수량은 제한하지 않음</td></tr>
+  <tr><td>배송비 · 주문제작</td><td>유료 3,000원 · 주문제작 설정, 반품 안내에 환불 규칙 기재</td></tr>
+  <tr><td>이미지</td><td>대표 00_thumbnail, 상세 detail_full_860 1장 + 사이트 주소 텍스트</td></tr>
+</table>
+
+<h2 class="pb">5. 남은 일</h2>
+<table>
+  <tr><th style="width:5%">#</th><th>할 일</th><th style="width:16%">담당</th><th style="width:13%">상태</th></tr>
+  <tr><td>1</td><td>상품 등록 마무리 → 상품 주소를 사이트(Vercel <span class="mono">NEXT_PUBLIC_NAVER_STORE_URL</span>)에 연결</td><td>운영자 / 웹</td><td><span class="tag doing">진행 중</span></td></tr>
+  <tr><td>2</td><td>테스트 결제 1건 → 주문 상세에서 주문 코드 표시 위치 캡처 → 수동 검증 → 발주확인 전 취소</td><td>운영자</td><td><span class="tag todo">대기</span></td></tr>
+  <tr><td>3</td><td>(선택) 집 PC에서 리허설 실행 (Vercel에 BRIDGE_SECRET 등록 필요)</td><td>운영자</td><td><span class="tag todo">대기</span></td></tr>
+  <tr><td>4</td><td>커머스API센터 애플리케이션 등록 → 애플리케이션 ID·시크릿 발급 (통합매니저 계정)</td><td>운영자</td><td><span class="tag todo">대기</span></td></tr>
+  <tr><td>5</td><td>네이버 클라우드 서버·공인 IP 생성 → 커머스API센터에 IP 등록</td><td>운영자</td><td><span class="tag todo">대기</span></td></tr>
+  <tr><td>6</td><td>연동 서버 설치 → <span class="mono">DRY_RUN=1</span>로 확인 → 실제 처리 켜기 → 테스트 결제로 발주확인·취소·발송 표시 확인</td><td>운영자 / 웹</td><td><span class="tag todo">대기</span></td></tr>
+  <tr><td>7</td><td>생성형 AI(3D) 결과를 웹에 연결 (API 규격 확정 후)</td><td>AI 담당 / 웹</td><td><span class="tag todo">대기</span></td></tr>
+</table>
+<div class="note">설치 절차와 명령어: 저장소 <span class="mono">LetsGo2/Brickrise/naver-bridge/README.md</span> (설치, 리허설, 장애 대응). 시나리오 설명: 공유 문서 '스마트스토어 연동 가이드'.</div>
+
+<h2>6. 회의에서 정할 것 · 확인 대기</h2>
+<table>
+  <tr><th style="width:28%">항목</th><th>내용</th></tr>
+  <tr><td><span class="tag need">결정</span> 스토어 이름</td><td>'브릭라이즈-테스트'가 고객에게 그대로 보임. 실제 판매도 이 스토어로 할지, 판매 전 이름 변경(변경 횟수 제한 여부 확인 필요)</td></tr>
+  <tr><td><span class="tag need">결정</span> 정산·소득</td><td>개인 판매자라 판매 대금·소득이 운영자 명의로 잡힘. 팀 내 정산·비용 분배 방식과 사업자등록·통신판매업 신고 시점</td></tr>
+  <tr><td><span class="tag need">결정</span> 커머스 API 담당</td><td>연 2회 이메일 인증이 통합매니저(운영자) 이메일로 옴. 놓치면 연동 중단</td></tr>
+  <tr><td>법률 자문</td><td>개인정보 동의 방식, 만 14세 확인, 캐릭터 재현, 약관 (변호사 자문 전)</td></tr>
+  <tr><td>KC 안전확인</td><td>키트(블럭 + 망치) 자체 신고 필요 여부, 구성품 신고번호 표시, 사용 연령(8세 이상?)</td></tr>
+  <tr><td>3D 생성 API</td><td>업체 선정, 사진·PDF 보관 기간</td></tr>
+  <tr><td>스토어 개설 후 확인</td><td>주문 코드가 연동 응답에 들어오는 위치, 추가상품 구분값 (테스트 결제로 확인)</td></tr>
+</table>
+
+<div class="foot">관리자 비밀번호, BRIDGE_SECRET, 커머스 API 시크릿 등 비밀 값은 이 문서에 넣지 않습니다. 자세한 결정 기록: 저장소 LetsGo2/Brickrise/CLAUDE.md</div>
+</body>
+</html>
