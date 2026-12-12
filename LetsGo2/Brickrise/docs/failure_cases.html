@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주문 실패 케이스</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d2433; --sub:#5b6476; --line:#dfe3ea; --soft:#f4f6f9; --ok:#1f8a4c; --okbg:#e3f4ea; --bad:#c0392b; --badbg:#fde8e6; --warn:#b26a00; --warnbg:#fff3dc; --blue:#2f6fd6; --bluebg:#eaf1fd; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #eef1f5; font-family: "IBM Plex Sans KR", sans-serif; color: var(--ink); }
+  .page { width: 1280px; padding: 36px 40px 40px; }
+  h1 { margin: 0; font-size: 30px; letter-spacing: -0.02em; }
+  .lead { color: var(--sub); margin: 6px 0 20px; font-size: 15px; }
+  .flow { display: flex; align-items: stretch; gap: 8px; margin-bottom: 22px; }
+  .step { flex: 1; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 13.5px; }
+  .step b { display: block; font-size: 12px; color: var(--sub); font-weight: 500; margin-bottom: 2px; }
+  .arrow { align-self: center; color: var(--sub); font-size: 18px; }
+  .step.hl { border-color: var(--blue); background: var(--bluebg); }
+  h2 { font-size: 19px; margin: 22px 0 10px; display: flex; align-items: center; gap: 10px; }
+  h2 small { font-size: 13px; color: var(--sub); font-weight: 400; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; }
+  .card h3 { margin: 0; font-size: 16px; }
+  .card .ex { font-size: 12.5px; color: var(--sub); margin-top: -4px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+  .b-bad { background: var(--badbg); color: var(--bad); }
+  .b-ok { background: var(--okbg); color: var(--ok); }
+  .b-warn { background: var(--warnbg); color: var(--warn); }
+  .b-blue { background: var(--bluebg); color: var(--blue); }
+  .row { display: grid; grid-template-columns: 74px 1fr; gap: 6px; font-size: 13px; line-height: 1.45; }
+  .row .k { color: var(--sub); font-weight: 500; }
+  .talk { background: #f3f6ff; border-radius: 10px; padding: 7px 10px; font-size: 12.5px; line-height: 1.45; border: 1px solid #dfe6fb; }
+  .talk::before { content: "톡톡 예시 "; font-weight: 600; color: var(--blue); }
+  .pay { margin-top: auto; font-size: 12.5px; font-weight: 600; }
+  .pay.no { color: var(--ok); } .pay.yes { color: var(--warn); }
+  .mock { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; margin-top: 12px; }
+  .mock table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .mock th, .mock td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  .mock th { color: var(--sub); font-weight: 500; background: var(--soft); }
+  .mono { font-family: ui-monospace, Menlo, monospace; }
+  .cand { display: flex; gap: 10px; align-items: center; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0 2px; font-size: 12.5px; }
+  .thumb { width: 64px; height: 48px; border-radius: 6px; background: repeating-linear-gradient(45deg,#d9dee6 0 6px,#eef1f5 6px 12px); display: grid; place-items: center; color: var(--sub); font-size: 10px; }
+  .btn { display: inline-block; background: var(--blue); color: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+  .btn.g { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .foot { margin-top: 18px; font-size: 12.5px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>주문 실패 케이스 정리</h1>
+  <div class="lead">브릭라이즈 · 2026년 12월 · 결제는 네이버에서 먼저 끝나고, 검증에 실패하면 <b>발주확인만 보류</b>합니다. 고객이 다시 결제해야 하는 경우는 노란색으로 표시했습니다.</div>
+
+  <div class="flow">
+    <div class="step"><b>1 고객</b>사이트에서 시안 → 주문 코드 받기</div><div class="arrow">→</div>
+    <div class="step"><b>2 고객</b>스토어에서 옵션·수량·코드 입력 후 결제</div><div class="arrow">→</div>
+    <div class="step hl"><b>3 연동 서버 (1분)</b>결제 완료 주문 가져와 4단계 검증</div><div class="arrow">→</div>
+    <div class="step"><b>4 통과</b>자동 발주확인 → 고객 '상품준비중'</div><div class="arrow">→</div>
+    <div class="step"><b>5 관리자</b>작업지시서로 제작 → 송장 등록</div>
+  </div>
+
+  <h2>① 검증 실패 <small>결제 완료 · 발주확인 보류 · 관리자 화면 '처리 대기'</small></h2>
+  <div class="grid">
+    <div class="card">
+      <h3>주문 코드 오타</h3><div class="ex">예: BR-2D10-K7Q2 → K7Q3</div>
+      <div><span class="badge b-bad">등록되지 않은 코드</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함, 비슷한 미사용 코드를 후보로 표시</span></div>
+      <div class="row"><span class="k">관리자</span><span>고객에게 사진 내용·만든 시각을 묻고 후보 시안과 비교 → <b>이 코드로 재검증</b> → 1분 안에 자동 발주확인</span></div>
+      <div class="talk">입력하신 주문 코드가 확인되지 않아 연락드렸어요. 어떤 사진으로, 언제쯤 시안을 만드셨는지 알려 주시면 찾아 드릴게요. 다시 결제하실 필요는 없어요.</div>
+      <div class="pay no">재결제 없음</div>
+    </div>
+    <div class="card">
+      <h3>옵션을 잘못 고름</h3><div class="ex">예: 평면 10cm 시안인데 입체 15cm 결제</div>
+      <div><span class="badge b-bad">옵션 불일치</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함</span></div>
+      <div class="row"><span class="k">관리자</span><span>톡톡 안내 → 고객 취소(발송 전이라 자동 승인·전액 환불) → 맞는 옵션으로 재주문 → '처리 완료'</span></div>
+      <div class="talk">결제하신 옵션(입체 15cm)이 시안(평면 10cm)과 달라요. 주문을 취소하시면 바로 전액 환불되니, 같은 코드로 '평면 10cm'를 골라 다시 주문해 주세요.</div>
+      <div class="pay yes">취소 후 재결제</div>
+    </div>
+    <div class="card">
+      <h3>'블럭 10개' 수량 부족</h3><div class="ex">예: 필요 6개인데 5개 결제</div>
+      <div><span class="badge b-bad">수량 부족</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함, 모자란 금액 계산 (1개당 150원)</span></div>
+      <div class="row"><span class="k">관리자</span><span>톡톡으로 차액 결제 요청 → 판매자센터에서 발주확인 → '처리 완료'</span></div>
+      <div class="talk">'블럭 10개' 수량이 1개 모자라요. 차액 150원만 추가 결제해 주시면 바로 제작할게요.</div>
+      <div class="pay yes">차액만 추가 결제</div>
+    </div>
+    <div class="card">
+      <h3>'블럭 10개' 수량 초과</h3><div class="ex">예: 필요 6개인데 8개 결제</div>
+      <div><span class="badge b-bad">수량 초과</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함, 초과 금액 계산</span></div>
+      <div class="row"><span class="k">관리자</span><span>판매자센터에서 초과분 부분 환불 → 발주확인 → '처리 완료'</span></div>
+      <div class="talk">'블럭 10개'를 2개 더 결제하셨어요. 초과분 300원은 부분 환불해 드리고 바로 제작할게요.</div>
+      <div class="pay no">재결제 없음 (부분 환불)</div>
+    </div>
+    <div class="card">
+      <h3>만료된 코드</h3><div class="ex">발급 7일이 지난 코드로 결제</div>
+      <div><span class="badge b-bad">만료된 코드</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함, 최근 발급된 후보가 있으면 표시</span></div>
+      <div class="row"><span class="k">관리자</span><span>고객이 같은 사진으로 시안을 다시 만들어 받은 새 코드로 <b>재검증</b> (옵션·수량·금액이 같으면 통과)</span></div>
+      <div class="talk">주문 코드 유효기간(7일)이 지났어요. 사이트에서 같은 사진으로 시안을 다시 만들고 새 코드를 보내 주세요. 다시 결제하실 필요는 없어요.</div>
+      <div class="pay no">재결제 없음</div>
+    </div>
+    <div class="card">
+      <h3>이미 사용된 코드</h3><div class="ex">같은 코드로 두 번 결제 (중복 주문 의심)</div>
+      <div><span class="badge b-bad">이미 사용된 코드</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함</span></div>
+      <div class="row"><span class="k">관리자</span><span>톡톡으로 중복 주문인지 확인 → 중복이면 취소(전액 환불), 다른 시안이면 그 코드로 재검증</span></div>
+      <div class="talk">같은 주문 코드로 주문이 두 번 들어왔어요. 혹시 중복 결제셨다면 이 주문은 취소해 드릴게요.</div>
+      <div class="pay no">재결제 없음</div>
+    </div>
+  </div>
+
+  <div class="mock">
+    <b style="font-size:14px">관리자 화면 · 처리 대기 (코드 오타 예시)</b>
+    <table>
+      <tr><th>시각</th><th>출처</th><th>네이버 주문번호</th><th>코드</th><th>문제</th><th>안내</th><th></th></tr>
+      <tr><td>12. 12. 18:02</td><td><span class="badge b-blue">자동</span></td><td class="mono">2026121200001</td><td class="mono">BR-2D10-K7Q3</td><td><span class="badge b-bad">등록되지 않은 코드</span></td><td style="font-size:12px;color:var(--sub)">톡톡으로 사진 내용·만든 시각을 물어 후보 시안과 비교한 뒤 재검증</td><td><span class="btn g">처리 완료</span></td></tr>
+    </table>
+    <div class="cand"><div class="thumb">시안</div><div style="flex:1"><b class="mono">BR-2D10-K7Q2</b> · 평면 10cm · 블럭 59개 (10개 × 6) · 23,800원 · 발급 12. 12. 17:40<br><span class="badge b-ok">옵션 같음</span> <span class="badge b-ok">수량 같음</span> <span class="badge b-ok">금액 같음</span> <span class="badge b-ok">입력 코드와 1글자 차이</span></div><span class="btn g">작업지시서</span> <span class="btn">이 코드로 재검증</span></div>
+    <div style="font-size:12px;color:var(--bad);margin-top:6px"><b>시안 이미지는 고객에게 보내지 않습니다.</b> 후보가 다른 고객의 시안일 수 있어요 (초상권·개인정보).</div>
+  </div>
+
+  <h2>② 결제 이후 · 운영 중 <small>취소·반품·발송·연동 장애</small></h2>
+  <div class="grid">
+    <div class="card">
+      <h3>발송 전 취소 요청</h3>
+      <div><span class="badge b-bad">취소됨</span></div>
+      <div class="row"><span class="k">자동</span><span>취소 자동 승인 → 네이버가 전액 환불</span></div>
+      <div class="row"><span class="k">관리자</span><span>작업지시서에 "작업하지 마세요" 경고 → 제작·포장 중단</span></div>
+      <div class="pay no">고객 조치 없음</div>
+    </div>
+    <div class="card">
+      <h3>발송 후 단순 변심 반품</h3>
+      <div><span class="badge b-warn">자동 거부</span></div>
+      <div class="row"><span class="k">자동</span><span>반품 거부 + 맞춤 제작 안내 문구 전송</span></div>
+      <div class="row"><span class="k">관리자</span><span>조치 없음 (기록만)</span></div>
+      <div class="pay no">환불 없음 (상세페이지 안내대로)</div>
+    </div>
+    <div class="card">
+      <h3>파손·누락·오배송 반품, 교환</h3>
+      <div><span class="badge b-bad">취소·반품·교환 요청</span></div>
+      <div class="row"><span class="k">자동</span><span>처리하지 않음</span></div>
+      <div class="row"><span class="k">관리자</span><span>톡톡으로 사진 확인 → 블럭 추가 발송·교환·반품 승인을 판매자센터에서 결정</span></div>
+      <div class="pay no">사안별 판단</div>
+    </div>
+    <div class="card">
+      <h3>발송 기한 임박·초과</h3>
+      <div><span class="badge b-bad">D-1 / N일 초과</span></div>
+      <div class="row"><span class="k">자동</span><span>검증 통과 후 4일째 송장이 없으면 처리 대기에 표시 (안내 기한 5일)</span></div>
+      <div class="row"><span class="k">관리자</span><span>바로 제작·발송, 늦어지면 톡톡으로 지연 안내</span></div>
+      <div class="pay no">고객 조치 없음</div>
+    </div>
+    <div class="card">
+      <h3>발주확인 실패</h3>
+      <div><span class="badge b-bad">발주확인 실패</span></div>
+      <div class="row"><span class="k">자동</span><span>네이버가 거절한 사유를 기록</span></div>
+      <div class="row"><span class="k">관리자</span><span>판매자센터에서 직접 발주확인 → '처리 완료'</span></div>
+      <div class="pay no">고객 조치 없음</div>
+    </div>
+    <div class="card">
+      <h3>주문 연동 서버 멈춤</h3>
+      <div><span class="badge b-bad">마지막 동기화 30분+</span></div>
+      <div class="row"><span class="k">자동</span><span>관리자 화면 카드가 빨간색으로 경고</span></div>
+      <div class="row"><span class="k">관리자</span><span>판매자센터 주문을 보고 <b>수동 검증</b> + 직접 발주확인, 서버 로그 확인</span></div>
+      <div class="pay no">고객 조치 없음</div>
+    </div>
+  </div>
+
+  <div class="foot">톡톡 예시는 관리자가 보내는 문구 초안입니다. 결제 완료·상품준비중·배송 시작 알림은 네이버가 자동으로 보냅니다. 자세한 규칙: 저장소 LetsGo2/Brickrise/CLAUDE.md</div>
+</div>
+</body>
+</html>

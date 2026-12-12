@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>주문 흐름도</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  body { margin: 0; background: #fff; font-family: "IBM Plex Sans KR", sans-serif; color: #1d2433; }
+  .page { width: 1400px; padding: 30px 36px 36px; box-sizing: border-box; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+  .lead { color: #5b6476; font-size: 14px; margin: 6px 0 12px; }
+  .legend { display: flex; gap: 18px; font-size: 13px; color: #5b6476; margin-bottom: 8px; align-items: center; }
+  .legend i { display: inline-block; width: 26px; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 6px; }
+  svg text { font-family: "IBM Plex Sans KR", sans-serif; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>브릭라이즈 주문 흐름도 (성공·실패 케이스)</h1>
+  <div class="lead">위에서 아래로 시간이 흐릅니다. 화살표는 시스템 사이에 오가는 요청, 상자는 각 시스템에서 일어나는 일입니다. 주문 연동 서버는 1분마다 네이버에서 바뀐 주문을 조회합니다.</div>
+  <div class="legend">
+    <span><i style="border-color:#2f6fd6"></i>정상 흐름</span>
+    <span><i style="border-color:#c0392b"></i>실패·보류</span>
+    <span><i style="border-color:#1f8a4c"></i>복구·자동 처리</span>
+    <span><i style="border-color:#8a93a6;border-top-style:dashed"></i>사람(고객·관리자)이 하는 일</span>
+  </div>
+  <svg id="chart" xmlns="http://www.w3.org/2000/svg"></svg>
+</div>
+<script>
+const W = 1328;
+const LANES = [
+  { key: "N", title: "네이버 스마트스토어", sub: "고객 결제 · 판매자센터", x: 200, color: "#03a94d" },
+  { key: "B", title: "주문 연동 서버", sub: "naver-bridge · 네이버 클라우드 고정 IP", x: 664, color: "#2f6fd6" },
+  { key: "R", title: "브릭라이즈 서버", sub: "Vercel · 검증 · 관리자 화면", x: 1128, color: "#1d2433" },
+];
+const X = Object.fromEntries(LANES.map((l) => [l.key, l.x]));
+const COLORS = { ok: "#2f6fd6", bad: "#c0392b", fix: "#1f8a4c", human: "#8a93a6" };
+const FILL = { ok: "#eaf1fd", bad: "#fde8e6", fix: "#e3f4ea", human: "#f4f6f9", plain: "#ffffff" };
+
+// 단계: sec(구역 제목) / m(화살표: from, to, 글자, 종류) / n(상자: 위치, 글자, 종류)
+const S = [
+  ["sec", "① 정상 주문 (성공)", "ok"],
+  ["n", "N", "고객: 시안의 옵션·'블럭 10개' 수량·주문 코드를 입력하고 결제 → '결제 완료'", "human"],
+  ["m", "N", "B", "결제 완료 주문 (1분마다 조회)", "ok"],
+  ["m", "B", "R", "주문 내용 전달 (옵션·수량·금액·코드)", "ok"],
+  ["n", "R", "4단계 검증: 코드 · 옵션 · 수량 · 금액 → 통과", "ok"],
+  ["m", "R", "B", "통과 · 발주확인 대상", "ok"],
+  ["m", "B", "N", "발주확인", "ok"],
+  ["n", "N", "고객 화면 '상품준비중'", "ok"],
+  ["m", "B", "R", "발주확인 결과 보고", "ok"],
+  ["n", "R", "관리자: 작업지시서로 피킹·제작·포장", "human"],
+  ["n", "N", "관리자: 택배를 넘기는 자리에서 송장 등록", "human"],
+  ["m", "N", "B", "발송 처리 (송장 등록) · 배송 완료", "ok"],
+  ["m", "B", "R", "택배사·송장번호 전달", "ok"],
+  ["n", "R", "관리자 화면 '발송 완료' → '배송 완료'", "ok"],
+
+  ["sec", "② 주문 코드 오타 (실패 → 재검증으로 복구, 재결제 없음)", "bad"],
+  ["m", "N", "B", "결제 완료 주문 (코드 오타)", "ok"],
+  ["m", "B", "R", "주문 내용 전달", "ok"],
+  ["n", "R", "검증 실패 '등록되지 않은 코드' → 처리 대기 + 후보 코드", "bad"],
+  ["m", "R", "B", "통과 아님 → 발주확인 하지 않음", "bad"],
+  ["n", "N", "주문은 '결제 완료'에 머무름", "bad"],
+  ["n", "R", "관리자: 톡톡으로 사진 내용·만든 시각 확인 → 후보 시안과 비교 → '이 코드로 재검증' (시안 이미지는 보내지 않음)", "human"],
+  ["m", "B", "R", "발주확인 대기 주문 조회 (매 조회마다)", "fix"],
+  ["m", "R", "B", "재검증 통과 주문", "fix"],
+  ["m", "B", "N", "발주확인", "fix"],
+  ["n", "N", "고객 화면 '상품준비중' → 이후 ①과 같음", "fix"],
+
+  ["sec", "③ 옵션·수량 불일치 (실패 → 관리자 처리)", "bad"],
+  ["m", "N", "B", "결제 완료 주문", "ok"],
+  ["m", "B", "R", "주문 내용 전달", "ok"],
+  ["n", "R", "검증 실패 '옵션 불일치' / '수량 부족' / '수량 초과' → 처리 대기", "bad"],
+  ["m", "R", "B", "발주확인 하지 않음", "bad"],
+  ["n", "N", "관리자 톡톡 안내 · 옵션: 고객 취소(④로) 후 재주문 · 부족: 차액 결제 · 초과: 판매자센터 부분 환불 → 판매자센터에서 발주확인", "human"],
+
+  ["sec", "④ 발송 전 취소 요청 (자동 승인 · 전액 환불)", "fix"],
+  ["n", "N", "고객: 취소 요청 (결제 완료·상품준비중)", "human"],
+  ["m", "N", "B", "취소 요청", "ok"],
+  ["m", "B", "R", "클레임 전달", "ok"],
+  ["n", "R", "환불 규칙: 발송 전 → 승인 · 작업지시서 '작업하지 마세요'", "fix"],
+  ["m", "R", "B", "취소 승인 지시", "fix"],
+  ["m", "B", "N", "취소 승인", "fix"],
+  ["n", "N", "네이버가 전액 환불", "fix"],
+  ["m", "B", "R", "처리 결과 보고 → 관리자 화면 '취소됨'", "fix"],
+
+  ["sec", "⑤ 발송 후 반품 요청", "bad"],
+  ["n", "N", "고객: 반품 요청 (택배 발송 후)", "human"],
+  ["m", "N", "B", "반품 요청 (사유 포함)", "ok"],
+  ["m", "B", "R", "클레임 전달", "ok"],
+  ["n", "R", "단순 변심 → 거부 / 파손·누락·오배송·교환 → 관리자 판단", "bad"],
+  ["m", "R", "B", "단순 변심: 반품 거부 지시 (맞춤 제작 안내 문구)", "fix"],
+  ["m", "B", "N", "반품 거부", "fix"],
+  ["n", "R", "파손·누락: '취소·반품·교환 요청' 목록 → 관리자가 톡톡 확인", "human"],
+  ["n", "N", "관리자: 판매자센터에서 블럭 추가 발송·교환·반품 승인 결정", "human"],
+
+  ["sec", "⑥ 운영 중 경고", "bad"],
+  ["n", "R", "검증 통과 후 4일째 송장 없음 → 처리 대기 '발송 기한 임박·초과' (안내 기한 5일)", "bad"],
+  ["m", "B", "N", "발주확인 요청 → 네이버가 거절", "bad"],
+  ["m", "B", "R", "실패 사유 보고 → 처리 대기 '발주확인 실패'", "bad"],
+  ["n", "N", "관리자: 판매자센터에서 직접 발주확인", "human"],
+  ["m", "B", "R", "동기화 신호가 30분 넘게 안 옴 (서버 멈춤)", "bad"],
+  ["n", "R", "'마지막 동기화' 빨간 경고 → 관리자가 판매자센터 주문을 보고 수동 검증 · 직접 발주확인", "human"],
+];
+
+const svg = document.getElementById("chart");
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs, text) => { const e = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text != null) e.textContent = text; svg.appendChild(e); return e; };
+
+// 화살표 머리
+const defs = document.createElementNS(NS, "defs"); svg.appendChild(defs);
+for (const [k, c] of Object.entries(COLORS)) {
+  const m = document.createElementNS(NS, "marker");
+  Object.entries({ id: "a-" + k, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 8, markerHeight: 8, orient: "auto-start-reverse" }).forEach(([a, v]) => m.setAttribute(a, v));
+  const p = document.createElementNS(NS, "path"); p.setAttribute("d", "M0,0 L10,5 L0,10 z"); p.setAttribute("fill", c); m.appendChild(p); defs.appendChild(m);
+}
+
+// 글자 줄바꿈 (폭에 맞춰)
+function wrap(text, maxW, size) {
+  const probe = el("text", { "font-size": size, x: -9999, y: -9999 });
+  const words = text.split(" "), lines = []; let cur = "";
+  for (const w of words) {
+    const t = cur ? cur + " " + w : w; probe.textContent = t;
+    if (probe.getComputedTextLength() > maxW && cur) { lines.push(cur); cur = w; } else cur = t;
+  }
+  if (cur) lines.push(cur); probe.remove(); return lines;
+}
+
+const HEAD = 96;
+let y = HEAD + 26;
+const after = [];
+// 레인 머리
+for (const l of LANES) {
+  el("rect", { x: l.x - 190, y: 8, width: 380, height: 70, rx: 14, fill: "#fff", stroke: l.color, "stroke-width": 2.5 });
+  el("text", { x: l.x, y: 40, "text-anchor": "middle", "font-size": 20, "font-weight": 700, fill: l.color }, l.title);
+  el("text", { x: l.x, y: 64, "text-anchor": "middle", "font-size": 13, fill: "#5b6476" }, l.sub);
+}
+for (const s of S) {
+  if (s[0] === "sec") {
+    y += 18;
+    const c = s[2] === "ok" ? COLORS.ok : s[2] === "fix" ? COLORS.fix : COLORS.bad;
+    after.push(() => {});
+    el("rect", { x: 0, y: y - 4, width: W, height: 34, rx: 8, fill: FILL[s[2] === "ok" ? "ok" : s[2] === "fix" ? "fix" : "bad"] });
+    el("text", { x: 14, y: y + 19, "font-size": 16, "font-weight": 700, fill: c }, s[1]);
+    y += 46;
+  } else if (s[0] === "m") {
+    const [, f, t, label, kind] = s;
+    const x1 = X[f], x2 = X[t], dir = Math.sign(x2 - x1);
+    const lines = wrap(label, Math.abs(x2 - x1) - 60, 13.5);
+    const top = y + lines.length * 17;
+    lines.forEach((ln, i) => el("text", { x: (x1 + x2) / 2, y: y + 12 + i * 17, "text-anchor": "middle", "font-size": 13.5, fill: "#1d2433", "font-weight": 500 }, ln));
+    el("line", { x1: x1 + dir * 8, y1: top + 6, x2: x2 - dir * 10, y2: top + 6, stroke: COLORS[kind], "stroke-width": 2.5, "marker-end": `url(#a-${kind})`, ...(kind === "human" ? { "stroke-dasharray": "6 5" } : {}) });
+    y = top + 24;
+  } else {
+    const [, lane, label, kind] = s;
+    const bw = 360, lines = wrap(label, bw - 24, 13.5), bh = 14 + lines.length * 18;
+    el("rect", { x: X[lane] - bw / 2, y, width: bw, height: bh, rx: 9, fill: FILL[kind] ?? "#fff", stroke: COLORS[kind] ?? "#dfe3ea", "stroke-width": 1.5, ...(kind === "human" ? { "stroke-dasharray": "5 4" } : {}) });
+    lines.forEach((ln, i) => el("text", { x: X[lane], y: y + 21 + i * 18, "text-anchor": "middle", "font-size": 13.5, fill: "#1d2433" }, ln));
+    y += bh + 12;
+  }
+}
+const H = y + 20;
+// 세로 생명선 (맨 뒤에 그려지면 상자를 가리므로 맨 앞으로 넣음)
+for (const l of LANES) {
+  const line = document.createElementNS(NS, "line");
+  Object.entries({ x1: l.x, y1: 80, x2: l.x, y2: H - 10, stroke: "#c9d0dc", "stroke-width": 2, "stroke-dasharray": "2 6" }).forEach(([a, v]) => line.setAttribute(a, v));
+  svg.insertBefore(line, defs.nextSibling);
+}
+svg.setAttribute("width", W); svg.setAttribute("height", H); svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+document.body.dataset.ready = "1";
+</script>
+</body>
+</html>
