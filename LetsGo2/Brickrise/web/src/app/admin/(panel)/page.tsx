@@ -7,7 +7,7 @@ import { CodeCandidates, type CandidateView } from "@/components/admin/CodeCandi
 import { candidatesFor, isCodeProblem } from "@/server/candidates";
 import { BRIDGE_STATE_KEY } from "@/server/bridge";
 import { cancelWarning } from "@/server/claims";
-import { DISPATCH_DUE_DAYS, DISPATCH_WARN_DAYS, summarizeShipment } from "@/server/shipments";
+import { listDispatchWarnings, summarizeShipment } from "@/server/shipments";
 import type { OrderClaim, OrderShipment, OrderVerification } from "@/server/db";
 import { getStore, paymentTotal } from "@/server/db";
 import { optionLabel } from "@/shared/options";
@@ -69,7 +69,7 @@ export default async function AdminHome() {
     cancel: orderNo ? cancelWarning(orderClaims.get(orderNo) ?? []) : null,
   });
   // 발송 기한 경고는 주문 연동 서버가 연결된 뒤에만 (송장 정보는 연동 서버가 가져오므로)
-  const overdue = bridge ? await store.listOverdueDispatch(new Date(+now - DISPATCH_WARN_DAYS * 86400_000), 50) : [];
+  const overdue = bridge ? await listDispatchWarnings(now) : [];
   const pendingCount = pending.length + claims.length + overdue.length;
 
   // 코드 문제로 대기 중인 주문: 비슷한 미사용 코드 후보와 그 시안
@@ -115,19 +115,19 @@ export default async function AdminHome() {
       {overdue.length > 0 && (
         <section className="panel">
           <h2>발송 기한 임박·초과</h2>
-          <p className="small" style={{ margin: 0 }}>상세페이지에 결제 확인 후 2~{DISPATCH_DUE_DAYS}일 안에 발송한다고 안내했어요. 검증 후 {DISPATCH_WARN_DAYS}일이 지나도록 송장이 등록되지 않은 주문이에요.</p>
+          <p className="small" style={{ margin: 0 }}>스마트스토어 발송기한은 결제 후 <b>영업일 5일</b>(주말·공휴일 제외)이에요. 마감 하루 전 영업일까지 송장이 등록되지 않은 주문이에요. 늦어지면 판매자센터에서 발송 지연 처리를 하고 톡톡으로 안내해 주세요.</p>
           <div className="table-wrap">
             <table className="list">
-              <thead><tr><th>검증</th><th>네이버 주문번호</th><th>코드</th><th>기한</th><th></th><th></th></tr></thead>
+              <thead><tr><th>검증</th><th>네이버 주문번호</th><th>코드</th><th>마감일</th><th>상태</th><th></th><th></th></tr></thead>
               <tbody>
-                {overdue.map((v) => {
-                  const left = DISPATCH_DUE_DAYS - Math.floor((+now - +v.createdAt) / 86400_000);
+                {overdue.map(({ v, d }) => {
                   return (
                     <tr key={v.id}>
                       <td>{fmt(v.createdAt)}</td>
                       <td className="mono">{v.naverOrderNo}</td>
                       <td className="mono">{v.code}</td>
-                      <td><span className="badge bad">{left > 0 ? `D-${left}` : `${-left}일 초과`}</span></td>
+                      <td>{d.dueDay.toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul", month: "long", day: "numeric", weekday: "short" })}</td>
+                      <td><span className={d.late ? "badge bad" : "badge wait"}>{d.label}</span></td>
                       <td><Link href={`/admin/orders/${encodeURIComponent(v.code)}`}>작업지시서</Link></td>
                       <td><ResolveButton id={v.id} /></td>
                     </tr>

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { getStore } from "./db";
 import { MemoryStore } from "./db/memory";
-import { processBridgeShipments, summarizeShipment } from "./shipments";
+import { dispatchDeadline, processBridgeShipments, summarizeShipment } from "./shipments";
 import { processBridgeOrders, type BridgeOrder } from "./bridge";
 import type { OrderCode } from "./db/types";
 
@@ -24,6 +24,17 @@ async function passedOrder() {
   const [r] = await processBridgeOrders([order]);
   expect(r.passed).toBe(true);
 }
+
+describe("발송 기한 (영업일 5일)", () => {
+  const paid = new Date("2026-12-14T17:16:41+09:00"); // 마감 12/21(월)
+  it("마감 하루 전 영업일부터 경고, 당일, 초과", () => {
+    expect(dispatchDeadline(paid, new Date("2026-12-17T23:00:00+09:00"))).toBeNull();
+    expect(dispatchDeadline(paid, new Date("2026-12-18T09:00:00+09:00"))?.label).toBe("D-1");
+    expect(dispatchDeadline(paid, new Date("2026-12-20T09:00:00+09:00"))?.label).toBe("D-1"); // 주말은 그대로 D-1
+    expect(dispatchDeadline(paid, new Date("2026-12-21T15:00:00+09:00"))?.label).toBe("오늘 마감");
+    expect(dispatchDeadline(paid, new Date("2026-12-22T10:00:00+09:00"))).toMatchObject({ label: "영업일 1일 초과", late: true });
+  });
+});
 
 describe("발송 처리", () => {
   it("송장 등록 → 발송 완료, 배송 완료 시각이 오면 배송 완료", async () => {

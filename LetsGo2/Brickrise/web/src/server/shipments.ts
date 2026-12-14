@@ -1,10 +1,36 @@
 import "server-only";
 import { getStore, type OrderShipment } from "./db";
 
-/** 상세페이지·FAQ에 약속한 발송 기한: 결제 확인 후 2~5일 */
-export const DISPATCH_DUE_DAYS = 5;
-/** 기한 하루 전부터 처리 대기에 경고 */
-export const DISPATCH_WARN_DAYS = DISPATCH_DUE_DAYS - 1;
+import { addBusinessDays, businessDaysBetween } from "@/shared/businessDays";
+
+/** 발송 기한: 결제(검증) 후 영업일 5일 (스마트스토어 발송기한 설정과 같음, 주말·공휴일 제외) */
+export const DISPATCH_DUE_BUSINESS_DAYS = 5;
+/** 기한 하루 전 영업일부터 처리 대기에 경고 */
+export const DISPATCH_WARN_BUSINESS_DAYS = DISPATCH_DUE_BUSINESS_DAYS - 1;
+
+/**
+ * 발송 기한 상태. 마감일(영업일 5일째) 하루 전 영업일부터 경고한다.
+ * @returns null이면 아직 경고할 때가 아님
+ */
+export function dispatchDeadline(paidAt: Date, now = new Date()) {
+  const dueDay = addBusinessDays(paidAt, DISPATCH_DUE_BUSINESS_DAYS); // 마감일 0시 (KST), 그날 끝까지 발송
+  const warnFrom = addBusinessDays(paidAt, DISPATCH_WARN_BUSINESS_DAYS);
+  if (+now < +warnFrom) return null;
+  const dueEnd = new Date(+dueDay + 86400_000);
+  if (+now < +dueDay) return { label: "D-1", dueDay, late: false };
+  if (+now < +dueEnd) return { label: "오늘 마감", dueDay, late: false };
+  const over = businessDaysBetween(dueDay, now);
+  return { label: `영업일 ${Math.max(1, over)}일 초과`, dueDay, late: true };
+}
+
+/** 경고할 주문만: 넓게 가져와서(달력 4일 전 이전 검증) 영업일 기준으로 거른다 */
+export async function listDispatchWarnings(now = new Date()) {
+  const rows = await getStore().listOverdueDispatch(new Date(+now - DISPATCH_WARN_BUSINESS_DAYS * 86400_000), 200);
+  return rows.flatMap((v) => {
+    const d = dispatchDeadline(v.createdAt, now);
+    return d ? [{ v, d }] : [];
+  }).slice(0, 50);
+}
 
 /** 자주 쓰는 택배사 (네이버 택배사 코드). 목록에 없으면 코드를 그대로 표시 */
 const CARRIERS: Record<string, string> = {
