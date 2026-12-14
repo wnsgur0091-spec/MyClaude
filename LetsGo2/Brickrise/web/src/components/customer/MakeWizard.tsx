@@ -4,7 +4,7 @@ import { BrickCanvas } from "@/components/BrickCanvas";
 import { CONSENT_ITEMS, type ConsentKey } from "@/shared/consent";
 import { sizeMm, type BrickModel } from "@/shared/model";
 import { CELLS, optionLabel, SIZES, type ShapeType, type SizeCm } from "@/shared/options";
-import { BASE_PRICE, PRICE_PER_10_BLOCKS, won, type Price } from "@/shared/pricing";
+import { BASE_PRICE, MAX_BLOCKS, won, type Price } from "@/shared/pricing";
 import { preparePhoto } from "./photo";
 
 type Step = "options" | "consent" | "upload" | "check" | "result" | "code";
@@ -94,6 +94,9 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
         setChecks((p) => ({ ...p, q: ["ok", "통과"], n: ["bad", "0회 남음"] }));
         setSession((s) => (s ? { ...s, remaining: 0 } : s));
         setCheckFail({ message: data.message, retry: "options" });
+      } else if (data.error === "too_many_blocks") {
+        setChecks((p) => ({ ...p, q: ["bad", "블럭 수 초과"] }));
+        setCheckFail({ message: data.message, retry: "options" });
       } else if (data.error === "no_consent") {
         setSession((s) => (s ? { ...s, consented: false } : s));
         setChecks((p) => ({ ...p, q: ["bad", "동의 필요"] }));
@@ -154,7 +157,7 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
             <div className="choice c3">
               {SIZES.map((z) => (
                 <button type="button" key={z} className="opt" aria-pressed={size === z} onClick={() => setSize(z)}>
-                  <b>{z}cm</b><span>약 {CELLS[z]}칸 · 기본 {won(BASE_PRICE[type][z])}</span>
+                  <b>{z}cm</b><span>약 {CELLS[z]}칸 · {won(BASE_PRICE[type][z])} · 블럭 최대 {MAX_BLOCKS[type][z].toLocaleString()}개</span>
                 </button>
               ))}
             </div>
@@ -259,7 +262,7 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
             <table className="price">
               <tbody>
                 <tr><td>기본 제작비 ({optionLabel(draft.type, draft.size)})</td><td>{won(draft.price.base)}</td></tr>
-                <tr><td>블럭 {draft.blockCount.toLocaleString()}개 (10개 × {draft.price.blockQty}, 10개당 {won(PRICE_PER_10_BLOCKS)})</td><td>{won(draft.price.blocks)}</td></tr>
+                <tr><td>블럭 {draft.blockCount.toLocaleString()}개 (기본 제작비에 포함)</td><td>0원</td></tr>
                 <tr><td>배송비</td><td>{won(draft.price.shipping)}</td></tr>
                 <tr className="total"><td>결제 금액 (배송비 포함)</td><td>{won(draft.price.total)}</td></tr>
               </tbody>
@@ -281,18 +284,17 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
             <div className="card">
               <div className="label">네이버 스토어에서 이렇게 결제하세요</div>
               <ol className="steps">
+                <li>주문 코드 칸에 <b>{code.code}</b> 붙여넣기</li>
                 <li>옵션 <b>{optionLabel(code.type, code.size)}</b> 선택 ({won(BASE_PRICE[code.type][code.size])})<br />
                   <span className="small">코드 가운데 <b>{code.code.split("-")[1]}</b>가 ‘{optionLabel(code.type, code.size)}’라는 뜻이에요. 옵션을 꼭 같게 골라 주세요.</span></li>
-                <li>추가상품 <b>블럭 10개</b> 수량 <b>{code.blockQty}</b> 입력</li>
-                <li>주문 코드 칸에 <b>{code.code}</b> 붙여넣기</li>
               </ol>
               <p className="small" style={{ margin: "8px 0 0" }}>
-                결제 금액 <b>{won(code.total)}</b> = 기본 제작비 {won(BASE_PRICE[code.type][code.size])} + 블럭 10개 × {code.blockQty} ({won(code.productTotal - BASE_PRICE[code.type][code.size])}) + 배송비 {won(code.shippingFee)}
+                결제 금액 <b>{won(code.total)}</b> = 기본 제작비 {won(code.productTotal)} (블럭 포함) + 배송비 {won(code.shippingFee)}
               </p>
             </div>
             <p className="small" style={{ margin: 0 }}>
               코드는 {new Date(code.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}까지, 한 번만 쓸 수 있어요.
-              옵션·수량이 코드와 다르면 결제 후 네이버 톡톡으로 연락드려요.
+              옵션이 코드와 다르면 결제 후 네이버 톡톡으로 연락드려요.
             </p>
             <div className="spacer" />
             {naverStoreUrl

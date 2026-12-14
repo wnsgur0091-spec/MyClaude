@@ -48,12 +48,12 @@
 <body>
 <div class="page">
   <h1>주문 실패 케이스 정리</h1>
-  <div class="lead">브릭라이즈 · 2026년 12월 · 결제는 네이버에서 먼저 끝나고, 검증에 실패하면 <b>발주확인만 보류</b>합니다. 고객이 다시 결제해야 하는 경우는 노란색으로 표시했습니다.</div>
+  <div class="lead">브릭라이즈 · 2026년 12월 · 결제는 네이버에서 먼저 끝나고, 검증에 실패하면 <b>발주확인만 보류</b>합니다. 크기별 정찰제(블럭값 포함)라 블럭 수량 결제는 없습니다. 고객이 다시 결제해야 하는 경우는 노란색으로 표시했습니다.</div>
 
   <div class="flow">
     <div class="step"><b>1 고객</b>사이트에서 시안 → 주문 코드 받기</div><div class="arrow">→</div>
-    <div class="step"><b>2 고객</b>스토어에서 옵션·수량·코드 입력 후 결제</div><div class="arrow">→</div>
-    <div class="step hl"><b>3 연동 서버 (1분)</b>결제 완료 주문 가져와 4단계 검증</div><div class="arrow">→</div>
+    <div class="step"><b>2 고객</b>스토어에서 주문 코드 입력·옵션 선택 후 결제</div><div class="arrow">→</div>
+    <div class="step hl"><b>3 연동 서버 (1분)</b>결제 완료 주문 가져와 3단계 검증</div><div class="arrow">→</div>
     <div class="step"><b>4 통과</b>자동 발주확인 → 고객 '상품준비중'</div><div class="arrow">→</div>
     <div class="step"><b>5 관리자</b>작업지시서로 제작 → 송장 등록</div>
   </div>
@@ -77,26 +77,25 @@
       <div class="pay yes">취소 후 재결제</div>
     </div>
     <div class="card">
-      <h3>'블럭 10개' 수량 부족</h3><div class="ex">예: 필요 6개인데 5개 결제</div>
-      <div><span class="badge b-bad">수량 부족</span></div>
-      <div class="row"><span class="k">자동</span><span>발주확인 안 함, 모자란 금액 계산 (1개당 150원)</span></div>
-      <div class="row"><span class="k">관리자</span><span>톡톡으로 차액 결제 요청 → 판매자센터에서 발주확인 → '처리 완료'</span></div>
-      <div class="talk">'블럭 10개' 수량이 1개 모자라요. 차액 150원만 추가 결제해 주시면 바로 제작할게요.</div>
-      <div class="pay yes">차액만 추가 결제</div>
+      <h3>금액 불일치</h3><div class="ex">예: 스토어 옵션가·배송비 설정이 사이트 가격과 다름</div>
+      <div><span class="badge b-bad">금액 불일치</span></div>
+      <div class="row"><span class="k">자동</span><span>발주확인 안 함</span></div>
+      <div class="row"><span class="k">관리자</span><span>판매자센터의 옵션가·배송비 설정을 사이트 가격과 맞추고, 이 주문은 차액 결제 또는 부분 환불 후 판매자센터에서 발주확인 → '처리 완료'</span></div>
+      <div class="talk">결제 금액이 안내된 금액과 달라 확인 중이에요. 차액은 저희가 바로 정리해 드릴게요.</div>
+      <div class="pay no">고객 실수 아님 (설정 확인)</div>
     </div>
     <div class="card">
-      <h3>'블럭 10개' 수량 초과</h3><div class="ex">예: 필요 6개인데 8개 결제</div>
-      <div><span class="badge b-bad">수량 초과</span></div>
-      <div class="row"><span class="k">자동</span><span>발주확인 안 함, 초과 금액 계산</span></div>
-      <div class="row"><span class="k">관리자</span><span>판매자센터에서 초과분 부분 환불 → 발주확인 → '처리 완료'</span></div>
-      <div class="talk">'블럭 10개'를 2개 더 결제하셨어요. 초과분 300원은 부분 환불해 드리고 바로 제작할게요.</div>
-      <div class="pay no">재결제 없음 (부분 환불)</div>
+      <h3>블럭 수 상한 초과</h3><div class="ex">시안 단계 (결제 전) · 예: 입체 10cm에 블럭 650개</div>
+      <div><span class="badge b-warn">시안 안 만듦</span></div>
+      <div class="row"><span class="k">자동</span><span>사이트가 시안을 만들지 않고 더 작은 크기나 평면을 안내 (무료 횟수 차감 없음)</span></div>
+      <div class="row"><span class="k">관리자</span><span>조치 없음</span></div>
+      <div class="pay no">결제 전이라 주문 없음</div>
     </div>
     <div class="card">
       <h3>만료된 코드</h3><div class="ex">발급 7일이 지난 코드로 결제</div>
       <div><span class="badge b-bad">만료된 코드</span></div>
       <div class="row"><span class="k">자동</span><span>발주확인 안 함, 최근 발급된 후보가 있으면 표시</span></div>
-      <div class="row"><span class="k">관리자</span><span>고객이 같은 사진으로 시안을 다시 만들어 받은 새 코드로 <b>재검증</b> (옵션·수량·금액이 같으면 통과)</span></div>
+      <div class="row"><span class="k">관리자</span><span>고객이 같은 사진으로 시안을 다시 만들어 받은 새 코드로 <b>재검증</b> (옵션·금액이 같으면 통과)</span></div>
       <div class="talk">주문 코드 유효기간(7일)이 지났어요. 사이트에서 같은 사진으로 시안을 다시 만들고 새 코드를 보내 주세요. 다시 결제하실 필요는 없어요.</div>
       <div class="pay no">재결제 없음</div>
     </div>
@@ -116,7 +115,7 @@
       <tr><th>시각</th><th>출처</th><th>네이버 주문번호</th><th>코드</th><th>문제</th><th>안내</th><th></th></tr>
       <tr><td>12. 12. 18:02</td><td><span class="badge b-blue">자동</span></td><td class="mono">2026121200001</td><td class="mono">BR-2D10-K7Q3</td><td><span class="badge b-bad">등록되지 않은 코드</span></td><td style="font-size:12px;color:var(--sub)">톡톡으로 사진 내용·만든 시각을 물어 후보 시안과 비교한 뒤 재검증</td><td><span class="btn g">처리 완료</span></td></tr>
     </table>
-    <div class="cand"><div class="thumb">시안</div><div style="flex:1"><b class="mono">BR-2D10-K7Q2</b> · 평면 10cm · 블럭 59개 (10개 × 6) · 23,800원 · 발급 12. 12. 17:40<br><span class="badge b-ok">옵션 같음</span> <span class="badge b-ok">수량 같음</span> <span class="badge b-ok">금액 같음</span> <span class="badge b-ok">입력 코드와 1글자 차이</span></div><span class="btn g">작업지시서</span> <span class="btn">이 코드로 재검증</span></div>
+    <div class="cand"><div class="thumb">시안</div><div style="flex:1"><b class="mono">BR-2D10-K7Q2</b> · 평면 10cm · 블럭 59개 · 22,900원 · 발급 12. 12. 17:40<br><span class="badge b-ok">옵션 같음</span> <span class="badge b-ok">금액 같음</span> <span class="badge b-ok">입력 코드와 1글자 차이</span></div><span class="btn g">작업지시서</span> <span class="btn">이 코드로 재검증</span></div>
     <div style="font-size:12px;color:var(--bad);margin-top:6px"><b>시안 이미지는 고객에게 보내지 않습니다.</b> 후보가 다른 고객의 시안일 수 있어요 (초상권·개인정보).</div>
   </div>
 

@@ -6,8 +6,8 @@ import { BrickCanvas } from "@/components/BrickCanvas";
 import type { BrickModel } from "@/shared/model";
 
 export type CandidateView = {
-  code: string; option: string; blockCount: number; blockQty: number; payment: string; issuedAt: string;
-  sameOption: boolean; sameQty: boolean; sameAmount: boolean; distance: number | null;
+  code: string; option: string; blockCount: number; payment: string; issuedAt: string;
+  sameOption: boolean; sameAmount: boolean; distance: number | null;
   model: BrickModel | null; flat: boolean;
 };
 
@@ -22,7 +22,7 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
   const [typed, setTyped] = useState("");
 
   async function reverify(code: string) {
-    if (!window.confirm(`${code} 코드로 이 주문을 다시 검증할까요?\n결제 내용(옵션·수량·금액)은 그대로 두고 코드만 바꿔 검증합니다.`)) return;
+    if (!window.confirm(`${code} 코드로 이 주문을 다시 검증할까요?\n결제 내용(옵션·금액)은 그대로 두고 코드만 바꿔 검증합니다.`)) return;
     setBusy(true);
     const r = await fetch(`/api/admin/verifications/${verificationId}/reverify`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }),
@@ -64,7 +64,7 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
 
 function Candidate({ c, busy, onPick }: { c: CandidateView; busy: boolean; onPick: () => void }) {
   const tags = [
-    c.sameOption && "옵션 같음", c.sameQty && "수량 같음", c.sameAmount && "금액 같음",
+    c.sameOption && "옵션 같음", c.sameAmount && "금액 같음",
     c.distance !== null && c.distance <= 2 && (c.distance === 0 ? "입력 코드와 같음" : `입력 코드와 ${c.distance}글자 차이`),
   ].filter(Boolean) as string[];
   return (
@@ -72,7 +72,7 @@ function Candidate({ c, busy, onPick }: { c: CandidateView; busy: boolean; onPic
       <div className="cand-view">{c.model ? <BrickCanvas model={c.model} flat={c.flat} rot={3} width={220} height={165} /> : <span className="small">시안 없음</span>}</div>
       <div className="cand-body">
         <div className="mono" style={{ fontWeight: 700 }}>{c.code}</div>
-        <div className="small">{c.option} · 블럭 {c.blockCount.toLocaleString()}개 (10개 × {c.blockQty}) · {c.payment}</div>
+        <div className="small">{c.option} · 블럭 {c.blockCount.toLocaleString()}개 · {c.payment}</div>
         <div className="small">발급 {c.issuedAt}</div>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap", margin: "4px 0" }}>{tags.map((t) => <span key={t} className="badge ok">{t}</span>)}</div>
         <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>

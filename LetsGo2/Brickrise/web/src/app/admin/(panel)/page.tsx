@@ -79,8 +79,8 @@ export default async function AdminHome() {
   const candView = (id: string): CandidateView[] => (cands.get(id) ?? []).map((c) => {
     const d = drafts.get(c.draftId);
     return {
-      code: c.code, option: optionLabel(c.type, c.size), blockCount: c.blockCount, blockQty: c.blockQty, payment: won(c.paymentTotal),
-      issuedAt: fmt(c.createdAt), sameOption: c.sameOption, sameQty: c.sameQty, sameAmount: c.sameAmount, distance: c.distance,
+      code: c.code, option: optionLabel(c.type, c.size), blockCount: c.blockCount, payment: won(c.paymentTotal),
+      issuedAt: fmt(c.createdAt), sameOption: c.sameOption, sameAmount: c.sameAmount, distance: c.distance,
       model: d?.model ?? null, flat: (d?.type ?? c.type) === "flat",
     };
   });
@@ -202,7 +202,7 @@ export default async function AdminHome() {
       <div className="grid2 grid-verify">
         <section className="panel">
           <h2>주문 검증</h2>
-          <p className="small" style={{ margin: 0 }}>판매자센터의 주문 정보를 입력하면 코드·옵션·수량·금액을 차례로 대조합니다. 모두 맞으면 코드가 사용 처리됩니다.</p>
+          <p className="small" style={{ margin: 0 }}>판매자센터의 주문 정보를 입력하면 코드·옵션·금액을 차례로 대조합니다. 모두 맞으면 코드가 사용 처리됩니다.</p>
           <VerifyForm />
         </section>
         <section className="panel">
@@ -237,7 +237,7 @@ export default async function AdminHome() {
         {codes.length === 0 ? <p className="small">아직 없어요.</p> : (
           <div className="table-wrap">
             <table className="list">
-              <thead><tr><th>발급</th><th>코드</th><th>옵션</th><th className="num">블럭 수</th><th className="num">블럭 10개 수량</th><th className="num">결제 금액</th><th>상태</th><th></th></tr></thead>
+              <thead><tr><th>발급</th><th>코드</th><th>옵션</th><th className="num">블럭 수</th><th className="num">결제 금액</th><th>상태</th><th></th></tr></thead>
               <tbody>
                 {codes.map((c) => (
                   <tr key={c.code}>
@@ -245,7 +245,6 @@ export default async function AdminHome() {
                     <td className="mono">{c.code}</td>
                     <td>{optionLabel(c.type, c.size)}</td>
                     <td className="num">{c.blockCount.toLocaleString()}</td>
-                    <td className="num">{c.blockQty}</td>
                     <td className="num">{won(paymentTotal(c))}</td>
                     <td>{c.usedAt ? (progressBadge(progressOf(verByOrderId.get(c.orderId ?? "")?.naverOrderNo ?? "")) ?? <span className="badge ok">주문 확인</span>)
                       : c.expiresAt <= now ? <span className="badge">만료</span> : <span className="badge wait">결제 대기</span>}</td>

@@ -61,11 +61,11 @@ describe("자동 검증·발주확인", () => {
     expect(after.confirmProductOrderIds).toEqual([]);
     expect((await getStore().getVerification(a.verificationId))?.confirmStatus).toBe("confirmed");
   });
-  it("수량 부족 → 발주확인 안 함, 처리 대기 → 수동 검증 통과 시 자동으로 닫힘", async () => {
+  it("금액 불일치 → 발주확인 안 함, 처리 대기 → 수동 검증 통과 시 자동으로 닫힘", async () => {
     await seedCode();
-    const [a] = await processBridgeOrders([order({}, "BR-2D10-K7Q2", 5)]);
+    const [a] = await processBridgeOrders([order({}, "BR-2D10-K7Q2", 5)]); // 결제 금액이 150원 적음
     expect(a.passed).toBe(false);
-    expect(a.reason).toBe("수량 부족");
+    expect(a.reason).toBe("금액 불일치");
     expect(a.confirmProductOrderIds).toEqual([]);
     expect((await getStore().listPending(10)).map((v) => v.id)).toEqual([a.verificationId]);
     await verifyOrder({ code: "BR-2D10-K7Q2", naverOrderNo: "2026120300001", type: "flat", size: 10, qty: 6, amount: 23800 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCode, parseCode, CODE_CHARS } from "./orderCode";
-import { calcPrice } from "./pricing";
+import { calcPrice, MAX_BLOCKS } from "./pricing";
 import { AUTO_INDICES, PALETTE } from "./palette";
 import { nearestColor } from "./color";
 import { colorCounts, countBlocks, emptyModel, rotateModel, setCell } from "./model";
@@ -20,11 +20,13 @@ describe("주문 코드", () => {
 });
 
 describe("가격", () => {
-  it("기본 제작비 + ceil(블럭 수 / 10) × 150원 + 배송비", () => {
-    expect(calcPrice("solid", 10, 298)).toEqual({ base: 20900, blockCount: 298, blockQty: 30, blocks: 4500, productTotal: 25400, shipping: 3000, total: 28400 });
-    expect(calcPrice("flat", 10, 59).total).toBe(23800); // 19,900 + 150 × 6 + 3,000
+  it("크기별 정찰제(블럭값 포함) + 배송비", () => {
+    expect(calcPrice("solid", 10, 298)).toEqual({ base: 20900, blockCount: 298, productTotal: 20900, shipping: 3000, total: 23900 });
+    expect(calcPrice("flat", 10, 59).total).toBe(22900); // 19,900 + 3,000
+    expect(calcPrice("flat", 10, 200).total).toBe(calcPrice("flat", 10, 59).total); // 블럭 수와 관계없음
     for (const z of [5, 10, 15] as const) expect(calcPrice("solid", z, 100).base - calcPrice("flat", z, 100).base).toBe(1000); // 입체 = 평면 + 1,000원
-    expect(calcPrice("flat", 5, 30).blockQty).toBe(3);
+    // 상한: TRELLIS.2 샘플(컨트롤러) 블럭화 67 / 298 / 829개가 입체 상한 안에 들어감
+    expect([67, 298, 829].every((n, i) => n <= MAX_BLOCKS.solid[([5, 10, 15] as const)[i]])).toBe(true);
   });
 });
 

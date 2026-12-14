@@ -2,7 +2,7 @@
  * 리허설: 실제 네이버 스토어 없이 주문 연동 흐름을 브릭라이즈 사이트에 시험한다.
  * 네이버 쪽만 가짜로 만들고, 주문 연동 서버의 조회·처리 코드(syncOnce)와 브릭라이즈 서버는 실제 것을 쓴다.
  *
- *   node scripts/rehearsal.js pay <주문코드> [--qty N] [--amount 원] [--option "평면 10cm"]
+ *   node scripts/rehearsal.js pay <주문코드> [--amount 원] [--option "평면 10cm"]
  *   node scripts/rehearsal.js cancel <테스트 주문번호>
  *   node scripts/rehearsal.js ship <테스트 주문번호>
  *   node scripts/rehearsal.js deliver <테스트 주문번호>
@@ -20,7 +20,6 @@ import { syncOnce } from "../src/sync.js";
 
 // 사이트 가격과 같아야 한다 (web/src/shared/pricing.ts)
 const BASE = { 평면: { 5: 16900, 10: 19900, 15: 23900 }, 입체: { 5: 17900, 10: 20900, 15: 24900 } };
-const PER_10_BLOCKS = 150;
 const SHIPPING = 3000;
 const MEMO = new URL("./rehearsal.json", import.meta.url);
 
@@ -66,9 +65,6 @@ function orderDetails(orderId, o, status, extra = {}) {
       productOrderId: `${orderId}-1`, productName: "사진으로 만드는 맞춤 블럭 키트 (리허설)", productOption: `형태·크기: ${o.option} / 주문 코드: ${o.code}`,
       quantity: 1, totalProductAmount: o.baseAmount, totalPaymentAmount: o.baseAmount + SHIPPING, deliveryFeeAmount: SHIPPING,
       productOrderStatus: status, placeOrderStatus: "NOT_YET", ...extra.productOrder }, ...extra.rest },
-    { order: { orderId, paymentDate: payDate }, productOrder: {
-      productOrderId: `${orderId}-2`, productName: "블럭 10개", productClass: "추가상품", quantity: o.qty, totalProductAmount: o.qty * PER_10_BLOCKS,
-      totalPaymentAmount: o.qty * PER_10_BLOCKS, deliveryFeeAmount: SHIPPING, productOrderStatus: status, placeOrderStatus: "NOT_YET", ...extra.productOrder }, ...extra.rest },
   ];
 }
 
@@ -86,18 +82,16 @@ if (cmd === "sync") {
   log(`\n발주확인 ${r.confirmed}건, 실패 ${r.failed}건`);
 } else if (cmd === "pay") {
   const m = /^BR-(2D|3D)(05|10|15)-[A-Z0-9]{4}$/i.exec(target ?? "");
-  if (!m) fail("주문 코드를 넣어 주세요. 예: node scripts/rehearsal.js pay BR-2D10-K7Q2 --qty 6");
+  if (!m) fail("주문 코드를 넣어 주세요. 예: node scripts/rehearsal.js pay BR-2D10-K7Q2");
   const size = Number(m[2]);
-  const qty = Number(flag(rest, "--qty") ?? NaN);
-  if (!Number.isInteger(qty) || qty < 0) fail("--qty에 '블럭 10개' 수량을 넣어 주세요 (주문 코드 화면에 나온 숫자). 예: --qty 6");
   const option = flag(rest, "--option") ?? `${m[1].toUpperCase() === "3D" ? "입체" : "평면"} ${size}cm`;
   const optSize = Number(/(5|10|15)\s*cm/.exec(option)?.[1] ?? size);
   const baseAmount = BASE[option.includes("입체") ? "입체" : "평면"][optSize];
   const amount = flag(rest, "--amount");
   const orderId = `TEST${now.toISOString().replace(/\D/g, "").slice(2, 14)}`;
   // --amount로 결제 금액을 바꾸면 기본 제작비를 조정해 금액 불일치를 만든다
-  const o = { code: target.toUpperCase(), option, qty, baseAmount: amount ? Number(amount) - qty * PER_10_BLOCKS - SHIPPING : baseAmount, paidAt: now.toISOString() };
-  log(`결제 완료 주문 보내기: ${orderId}\n  옵션 ${option}, 블럭 10개 × ${qty}, 결제 금액 ${(o.baseAmount + qty * PER_10_BLOCKS + SHIPPING).toLocaleString()}원`);
+  const o = { code: target.toUpperCase(), option, baseAmount: amount ? Number(amount) - SHIPPING : baseAmount, paidAt: now.toISOString() };
+  log(`결제 완료 주문 보내기: ${orderId}\n  옵션 ${option}, 결제 금액 ${(o.baseAmount + SHIPPING).toLocaleString()}원`);
   remember(orderId, o);
   const r = await run("PAYED", orderDetails(orderId, o, "PAYED"));
   log(r.confirmed ? `\n통과 → 발주확인까지 완료. 관리자 화면 최근 검증에 "자동 · 발주확인"으로 보여요.` : `\n관리자 화면을 확인하세요 (불일치면 처리 대기에 올라가요).`);

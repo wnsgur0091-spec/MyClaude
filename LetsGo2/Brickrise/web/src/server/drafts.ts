@@ -1,7 +1,8 @@
 import "server-only";
 import { CELLS, type ShapeType, type SizeCm } from "@/shared/options";
 import { colorCounts, countBlocks, type BrickModel } from "@/shared/model";
-import { calcPrice } from "@/shared/pricing";
+import { calcPrice, MAX_BLOCKS } from "@/shared/pricing";
+import { optionLabel } from "@/shared/options";
 import { config } from "./config";
 import { getStore, type Draft } from "./db";
 import { newId, sha256, todayKst } from "./ids";
@@ -26,7 +27,7 @@ export type DraftView = {
 
 export type CreateDraftResult =
   | { ok: true; draft: DraftView; reused: boolean; remaining: number }
-  | { ok: false; error: "no_consent" | "bad_image" | "quota"; message: string; remaining?: number }
+  | { ok: false; error: "no_consent" | "bad_image" | "quota" | "too_many_blocks"; message: string; remaining?: number }
   | { ok: false; error: "quality"; issue: QualityIssue; message: string };
 
 export function toDraftView(d: Draft): DraftView {
@@ -81,6 +82,9 @@ export async function createDraft(input: {
   }
 
   const blockCount = countBlocks(model);
+  const cap = MAX_BLOCKS[input.type][input.size];
+  if (blockCount > cap)
+    return { ok: false, error: "too_many_blocks", message: `이 사진은 블럭이 ${blockCount.toLocaleString()}개 필요해서 ${optionLabel(input.type, input.size)} 최대 ${cap.toLocaleString()}개를 넘어요. 더 작은 크기나 평면으로 만들어 주세요. (무료 횟수는 차감되지 않았어요)` };
   const id = newId();
   const photoKey = await savePhoto(id, input.photo, input.mimeType);
   const draft: Draft = {
