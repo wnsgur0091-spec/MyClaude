@@ -7,7 +7,7 @@ import type { ShapeType, SizeCm } from "./options";
  */
 export const BASE_PRICE: Record<ShapeType, Record<SizeCm, number>> = {
   flat: { 5: 16900, 10: 19900, 15: 23900 },
-  solid: { 5: 16900, 10: 19900, 15: 23900 },
+  solid: { 5: 17900, 10: 20900, 15: 24900 }, // 입체는 생성형 AI(3D) 비용으로 +1,000원 (2026-12)
 };
 /** 추가상품 '블럭 10개' 1개 가격 */
 export const PRICE_PER_10_BLOCKS = 150;
