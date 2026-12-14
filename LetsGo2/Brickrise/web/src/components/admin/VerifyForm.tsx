@@ -13,11 +13,11 @@ type CodeInfo = {
   productTotal: number; shippingFee: number; paymentTotal: number; expiresAt: string; usedAt: string | null; naverOrderNo: string | null;
 };
 
-const STEPS = [["code", "주문 코드 확인"], ["opt", "옵션 일치"], ["qty", "수량 일치"], ["amt", "금액 확인"]] as const;
+const STEPS = [["code", "주문 코드 확인"], ["opt", "옵션 일치"], ["amt", "금액 확인"]] as const;
 const NOT_FOUND = "주문 내역이 없습니다. 주문 코드를 다시 확인해 주세요.";
 
 export function VerifyForm() {
-  const [f, setF] = useState({ naverOrderNo: "", code: "", option: "flat-10", qty: "", amount: "" });
+  const [f, setF] = useState({ naverOrderNo: "", code: "", option: "flat-10", amount: "" });
   const [info, setInfo] = useState<CodeInfo | null>(null);
   const [res, setRes] = useState<Result | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -39,7 +39,7 @@ export function VerifyForm() {
     const d: CodeInfo = await r.json();
     setInfo(d);
     setF((p) => ({
-      ...p, code: d.code, option: `${d.type}-${d.size}`, qty: String(d.blockQty), amount: String(d.paymentTotal),
+      ...p, code: d.code, option: `${d.type}-${d.size}`, amount: String(d.paymentTotal),
       naverOrderNo: d.naverOrderNo ?? p.naverOrderNo,
     }));
   }
@@ -58,7 +58,7 @@ export function VerifyForm() {
     const [type, size] = f.option.split("-");
     const r = await fetch("/api/admin/verify", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ naverOrderNo: f.naverOrderNo, code: f.code, type, size: Number(size), qty: Number(f.qty), amount: Number(f.amount) }),
+      body: JSON.stringify({ naverOrderNo: f.naverOrderNo, code: f.code, type, size: Number(size), amount: Number(f.amount) }),
     });
     setBusy(false);
     const data = await r.json().catch(() => ({}));
@@ -67,13 +67,12 @@ export function VerifyForm() {
     router.refresh(); // 최근 검증·처리 대기·코드 상태 목록을 새로 그림 (입력 중인 폼 값은 유지)
   }
 
-  const differs = (k: "option" | "qty" | "amount") => {
+  const differs = (k: "option" | "amount") => {
     if (!info) return false;
     if (k === "option") return f.option !== `${info.type}-${info.size}`;
-    if (k === "qty") return f.qty !== String(info.blockQty);
     return f.amount !== String(info.paymentTotal);
   };
-  const hint = (k: "option" | "qty" | "amount", text: string) =>
+  const hint = (k: "option" | "amount", text: string) =>
     info && <small className={differs(k) ? "field-hint diff" : "field-hint"}>시안 기준: {text}{differs(k) ? " · 입력값과 다름" : ""}</small>;
 
   return (
@@ -94,9 +93,6 @@ export function VerifyForm() {
           {SHAPES.flatMap((t) => SIZES.map((z) => <option key={`${t}-${z}`} value={`${t}-${z}`}>{optionLabel(t, z)}</option>))}
         </select>
         {info && hint("option", optionLabel(info.type, info.size))}
-        <label htmlFor="v-qty">추가상품 ‘블럭 10개’ 수량</label>
-        <input id="v-qty" type="number" inputMode="numeric" min={0} step={1} value={f.qty} onChange={set("qty")} required />
-        {info && hint("qty", `${info.blockQty} (블럭 ${info.blockCount.toLocaleString()}개)`)}
         <label htmlFor="v-amt">결제 금액 (원, 배송비 포함)</label>
         <input id="v-amt" type="number" inputMode="numeric" min={0} step={1} value={f.amount} onChange={set("amount")} required />
         {info && hint("amount", `${won(info.paymentTotal)} (상품 ${won(info.productTotal)} + 배송비 ${won(info.shippingFee)})`)}

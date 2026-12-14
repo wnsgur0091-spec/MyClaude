@@ -1,7 +1,7 @@
 import "server-only";
 import { CODE_VALID_DAYS, formatCode, normalizeCode, parseCode } from "@/shared/orderCode";
 import { optionLabel, type ShapeType, type SizeCm } from "@/shared/options";
-import { calcPrice, PRICE_PER_10_BLOCKS, won } from "@/shared/pricing";
+import { calcPrice, MAX_BLOCKS, won } from "@/shared/pricing";
 import { getStore, paymentTotal, type CheckResult, type OrderCode, type OrderVerification, type VerificationSource } from "./db";
 import { newId, randomCodeChars } from "./ids";
 
@@ -14,11 +14,13 @@ export async function issueOrderCode(draftId: string, deviceId: string): Promise
   const active = await store.findActiveCodeForDraft(draftId, now);
   if (active) return active;
 
+  // 정찰제 이전에 만든 시안 등 블럭 수 상한을 넘는 시안에는 코드를 발급하지 않는다
+  if (draft.blockCount > MAX_BLOCKS[draft.type][draft.size]) return null;
   const p = calcPrice(draft.type, draft.size, draft.blockCount);
   for (let attempt = 0; attempt < 10; attempt++) {
     const oc: OrderCode = {
       code: formatCode(draft.type, draft.size, randomCodeChars(4)), draftId, type: draft.type, size: draft.size,
-      blockCount: draft.blockCount, blockQty: p.blockQty, productTotal: p.productTotal, shippingFee: p.shipping,
+      blockCount: draft.blockCount, blockQty: 0, productTotal: p.productTotal, shippingFee: p.shipping,
       createdAt: now, expiresAt: new Date(now.getTime() + CODE_VALID_DAYS * 86400_000), usedAt: null, orderId: null,
     };
     if (await store.createOrderCode(oc)) return oc;
@@ -26,10 +28,11 @@ export async function issueOrderCode(draftId: string, deviceId: string): Promise
   throw new Error("주문 코드 발급 실패 (중복이 계속됨)");
 }
 
+/** qty: 정찰제 이전 추가상품 '블럭 10개' 수량. 지금은 검증에 쓰지 않고 기록만 한다 */
 export type PaidInfo = { code: string; naverOrderNo: string; type: ShapeType; size: SizeCm; qty: number; amount: number };
 
 /**
- * 결제 후 검증 4단계: 코드 존재·유효 / 옵션 = 코드의 형태·크기 / '블럭 10개' 수량 = ceil(블럭 수 / 10) / 금액.
+ * 결제 후 검증 3단계: 코드 존재·유효 / 옵션 = 코드의 형태·크기 / 금액 (크기별 정찰제 + 배송비, 2026-12-14부터 블럭 수량 결제 없음).
  * 처음 걸린 단계에서 멈추고, 불일치 시 네이버 톡톡 안내 문구를 함께 돌려준다.
  */
 export function runChecks(oc: OrderCode | null, paid: PaidInfo, now: Date): CheckResult[] {
@@ -56,18 +59,9 @@ export function runChecks(oc: OrderCode | null, paid: PaidInfo, now: Date): Chec
   }
   out.push({ key: "opt", ok: true, title: "옵션 일치", message: optionLabel(oc.type, oc.size) });
 
-  if (paid.qty !== oc.blockQty) {
-    const diff = Math.abs(paid.qty - oc.blockQty), amt = won(diff * PRICE_PER_10_BLOCKS);
-    out.push(paid.qty < oc.blockQty
-      ? { key: "qty", ok: false, title: "수량 부족", message: `'블럭 10개' 수량이 ${diff}개 모자라요 (결제 ${paid.qty} / 필요 ${oc.blockQty}). 네이버 톡톡으로 차액 ${amt} 추가 결제를 요청해 주세요.` }
-      : { key: "qty", ok: false, title: "수량 초과", message: `'블럭 10개' 수량이 ${diff}개 더 결제됐어요 (결제 ${paid.qty} / 필요 ${oc.blockQty}). 초과분 ${amt}을 부분 환불해 주세요.` });
-    return out;
-  }
-  out.push({ key: "qty", ok: true, title: "수량 일치", message: `블럭 10개 × ${oc.blockQty} (블럭 ${oc.blockCount}개)` });
-
   const expected = paymentTotal(oc);
   if (paid.amount !== expected) {
-    out.push({ key: "amt", ok: false, title: "금액 불일치", message: `결제 금액 ${won(paid.amount)}이 시안 결제 금액 ${won(expected)}(배송비 ${won(oc.shippingFee)} 포함)과 달라요. 판매자센터의 옵션·추가상품·배송비 설정을 확인해 주세요.` });
+    out.push({ key: "amt", ok: false, title: "금액 불일치", message: `결제 금액 ${won(paid.amount)}이 시안 결제 금액 ${won(expected)}(배송비 ${won(oc.shippingFee)} 포함)과 달라요. 판매자센터의 옵션가·배송비 설정을 확인해 주세요.` });
     return out;
   }
   out.push({ key: "amt", ok: true, title: "금액 확인", message: `${won(expected)} (상품 ${won(oc.productTotal)} + 배송비 ${won(oc.shippingFee)})` });
@@ -92,7 +86,7 @@ export async function verifyOrder(
   }
 
   const checks = runChecks(oc, paid, now);
-  let passed = checks.length === 4 && checks.every((c) => c.ok);
+  let passed = checks.at(-1)?.key === "amt" && checks.every((c) => c.ok);
   const id = newId();
   if (passed && !(await store.markCodeUsed(code, id, now))) {
     // 동시에 다른 검증이 먼저 코드를 쓴 경우

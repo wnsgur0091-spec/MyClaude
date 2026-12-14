@@ -76,7 +76,7 @@ describe("품질 검사", () => {
   });
 });
 
-describe("주문 검증 4단계", () => {
+describe("주문 검증 3단계", () => {
   const now = new Date("2026-11-23T00:00:00Z");
   const oc: OrderCode = {
     code: "BR-3D10-K7Q2", draftId: "d", type: "solid", size: 10, blockCount: 298, blockQty: 30, productTotal: 19900, shippingFee: 3000,
@@ -85,19 +85,17 @@ describe("주문 검증 4단계", () => {
   const paid = { code: "br-3d10-k7q2", naverOrderNo: "1", type: "solid" as const, size: 10 as const, qty: 30, amount: 22900 };
   const keys = (r: ReturnType<typeof runChecks>) => r.map((c) => `${c.key}:${c.ok ? "ok" : c.title}`);
 
-  it("모두 맞으면 4단계 통과", () => {
-    expect(keys(runChecks(oc, paid, now))).toEqual(["code:ok", "opt:ok", "qty:ok", "amt:ok"]);
+  it("모두 맞으면 3단계 통과 (블럭 수량은 보지 않음)", () => {
+    expect(keys(runChecks(oc, paid, now))).toEqual(["code:ok", "opt:ok", "amt:ok"]);
+    expect(keys(runChecks(oc, { ...paid, qty: 0 }, now))).toEqual(["code:ok", "opt:ok", "amt:ok"]);
   });
   it("없는·사용된·만료된 코드", () => {
     expect(keys(runChecks(null, paid, now))).toEqual(["code:등록되지 않은 코드"]);
     expect(keys(runChecks({ ...oc, usedAt: now }, paid, now))).toEqual(["code:이미 사용된 코드"]);
     expect(keys(runChecks(oc, paid, new Date(now.getTime() + 8 * 86400_000)))).toEqual(["code:만료된 코드"]);
   });
-  it("옵션 불일치 / 수량 부족·초과 / 금액 불일치", () => {
+  it("옵션 불일치 / 금액 불일치", () => {
     expect(keys(runChecks(oc, { ...paid, type: "flat" }, now)).at(-1)).toBe("opt:옵션 불일치");
-    expect(keys(runChecks(oc, { ...paid, qty: 28 }, now)).at(-1)).toBe("qty:수량 부족");
-    expect(runChecks(oc, { ...paid, qty: 28 }, now).at(-1)!.message).toContain("300원"); // 2 × 150원
-    expect(keys(runChecks(oc, { ...paid, qty: 31 }, now)).at(-1)).toBe("qty:수량 초과");
     expect(keys(runChecks(oc, { ...paid, amount: 19900 }, now)).at(-1)).toBe("amt:금액 불일치"); // 배송비 빠진 금액
   });
 });

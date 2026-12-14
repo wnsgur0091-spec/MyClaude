@@ -41,7 +41,7 @@ describe("코드 오타 후보", () => {
     const pending = await getStore().listPending(10);
     const list = (await candidatesFor(pending)).get(v.verificationId)!;
     expect(list.map((c) => c.code)).toEqual(["BR-2D10-K7Q3", "BR-2D10-ZZZZ"]);
-    expect(list[0]).toMatchObject({ sameOption: true, sameQty: true, sameAmount: true, distance: 1 });
+    expect(list[0]).toMatchObject({ sameOption: true, sameAmount: true, distance: 1 });
   });
 });
 

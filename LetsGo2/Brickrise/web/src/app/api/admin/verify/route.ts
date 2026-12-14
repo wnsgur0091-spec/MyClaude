@@ -6,9 +6,10 @@ import { parseShape, parseSize } from "@/shared/options";
 export async function POST(req: NextRequest) {
   const b = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const type = parseShape(b?.type), size = parseSize(b?.size);
-  const qty = Number(b?.qty), amount = Number(b?.amount);
-  if (!b || !type || !size || !Number.isInteger(qty) || qty < 0 || !Number.isInteger(amount) || amount < 0)
-    return NextResponse.json({ error: "옵션, 수량, 금액을 확인해 주세요." }, { status: 400 });
+  const amount = Number(b?.amount);
+  if (!b || !type || !size || !Number.isInteger(amount) || amount < 0)
+    return NextResponse.json({ error: "옵션과 금액을 확인해 주세요." }, { status: 400 });
+  const qty = 0; // 정찰제: 블럭 수량 결제 없음
   const v = await verifyOrder({
     code: String(b.code ?? ""), naverOrderNo: String(b.naverOrderNo ?? ""), type, size, qty, amount,
   });
