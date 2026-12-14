@@ -19,7 +19,7 @@ import { config, loadEnv } from "../src/config.js";
 import { syncOnce } from "../src/sync.js";
 
 // 사이트 가격과 같아야 한다 (web/src/shared/pricing.ts)
-const BASE = { 5: 16900, 10: 19900, 15: 23900 };
+const BASE = { 평면: { 5: 16900, 10: 19900, 15: 23900 }, 입체: { 5: 17900, 10: 20900, 15: 24900 } };
 const PER_10_BLOCKS = 150;
 const SHIPPING = 3000;
 const MEMO = new URL("./rehearsal.json", import.meta.url);
@@ -92,7 +92,7 @@ if (cmd === "sync") {
   if (!Number.isInteger(qty) || qty < 0) fail("--qty에 '블럭 10개' 수량을 넣어 주세요 (주문 코드 화면에 나온 숫자). 예: --qty 6");
   const option = flag(rest, "--option") ?? `${m[1].toUpperCase() === "3D" ? "입체" : "평면"} ${size}cm`;
   const optSize = Number(/(5|10|15)\s*cm/.exec(option)?.[1] ?? size);
-  const baseAmount = BASE[optSize];
+  const baseAmount = BASE[option.includes("입체") ? "입체" : "평면"][optSize];
   const amount = flag(rest, "--amount");
   const orderId = `TEST${now.toISOString().replace(/\D/g, "").slice(2, 14)}`;
   // --amount로 결제 금액을 바꾸면 기본 제작비를 조정해 금액 불일치를 만든다
