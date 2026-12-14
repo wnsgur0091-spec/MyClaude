@@ -36,6 +36,15 @@ describe("네이버 주문 해석", () => {
     expect(r.paid).toEqual({ code: "BR-2D10-K7Q2", naverOrderNo: "2026120300001", type: "flat", size: 10, qty: 6, amount: 23800 });
     expect(r.productOrderIds).toEqual(["P1", "P2"]);
   });
+  it("실제 스토어 주문 형식 (2026-12-14 테스트 결제): 코드가 옵션 문구 앞에 오고 추가상품 없음", () => {
+    const r = parseBridgeOrder({
+      orderId: "2026121400001",
+      items: [{ productOrderId: "2026121496067621", productName: "사진으로 만드는 맞춤 블럭 키트 브릭라이즈 반려동물 피규어 DIY 선물",
+        productOption: "주문 코드: BR-3D10-GL66 / 형태·크기: 입체 10cm", quantity: 1, totalProductAmount: 20900, totalPaymentAmount: 20900, deliveryFeeAmount: 3000 }],
+    });
+    expect(r.reason).toBeNull();
+    expect(r.paid).toEqual({ code: "BR-3D10-GL66", naverOrderNo: "2026121400001", type: "solid", size: 10, qty: 0, amount: 23900 });
+  });
   it("주문 코드가 배송 메모에 있어도 찾는다", () => {
     const o = order(); o.items[0].productOption = "형태·크기: 입체 15cm"; o.items[0].shippingMemo = "주문코드 BR-3D15-ABCD 입니다";
     expect(parseBridgeOrder(o).paid).toMatchObject({ code: "BR-3D15-ABCD", type: "solid", size: 15 });
