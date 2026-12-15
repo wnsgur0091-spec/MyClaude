@@ -147,7 +147,13 @@ a.btn{text-decoration:none;text-align:center}
 .switch-panel{border-left:6px solid var(--wait)}
 .switch-panel.on{border-left-color:var(--ok)}
 .switch-head{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
-.switch-help{margin-top:10px;font-size:14px;line-height:1.6;color:var(--ink-2,inherit);background:var(--surface-2);border-radius:10px;padding:10px 14px}
-.switch-help p{margin:6px 0}
-.switch-help ul{margin:6px 0;padding-left:20px}
+.switch-help{margin:10px 0 0;padding:10px 14px 10px 28px;font-size:13.5px;line-height:1.7;background:var(--surface-2);border-radius:10px}
+.switch-help b{display:inline-block;min-width:64px}
 .btn.danger{background:var(--bad);color:#fff}
+
+/* 어제 대비 증감 */
+.delta{display:inline-block;margin-left:8px;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:700;vertical-align:middle}
+.delta small{font-weight:500;opacity:.8}
+.delta.good{background:var(--ok-soft);color:var(--ok)}
+.delta.bad{background:var(--bad-soft);color:var(--bad)}
+.delta.zero,.delta.none{background:var(--surface-2);color:var(--wait);font-weight:500}
