@@ -92,7 +92,7 @@ export async function confirmPending({ naver, brickrise, dryRun = false, skip = 
   const { items } = await brickrise.post("/api/bridge/pending-confirms", {});
   const todo = (items ?? []).filter((i) => !skip.has(i.verificationId) && (i.productOrderIds ?? []).length);
   if (!todo.length) return { confirmed: 0, failed: 0 };
-  if (dryRun) { for (const i of todo) log(`[DRY_RUN] 발주확인 대기 생략 ${i.orderId}`); return { confirmed: 0, failed: 0 }; }
+  if (dryRun) { for (const i of todo) log(`[자동 처리 꺼짐] 발주확인 대기 생략 ${i.orderId}`); return { confirmed: 0, failed: 0 }; }
   const details = new Map((await naver.productOrders(todo.flatMap((i) => i.productOrderIds))).map((d) => [d.productOrder?.productOrderId, d.productOrder ?? {}]));
   const reports = [];
   let confirmed = 0, failed = 0;
@@ -157,7 +157,7 @@ export async function syncOnce({ naver, brickrise, state, now = new Date(), dryR
       if (!r.passed) { log(`검증 불일치 ${r.orderId}: ${r.reason}`); continue; }
       if ((r.confirmProductOrderIds ?? []).length === 0) continue; // 이미 처리된 주문
       const ids = r.confirmProductOrderIds.filter((id) => !alreadyOk.has(id));
-      if (dryRun) { log(`[DRY_RUN] 발주확인 생략 ${r.orderId}: ${ids.join(",")}`); continue; }
+      if (dryRun) { log(`[자동 처리 꺼짐] 발주확인 생략 ${r.orderId}: ${ids.join(",")}`); continue; }
       const res = ids.length ? await naver.confirm(ids) : { success: [], fail: [] };
       const ok = res.fail.length === 0;
       if (ok) confirmed++; else failed++;
@@ -173,7 +173,12 @@ export async function syncOnce({ naver, brickrise, state, now = new Date(), dryR
     const { instructions } = await brickrise.post("/api/bridge/claims", { claims });
     const results = [];
     for (const i of instructions ?? []) {
-      if (dryRun) { log(`[DRY_RUN] ${i.action} 생략 ${i.productOrderId}`); continue; }
+      if (dryRun) {
+        // 자동 처리가 꺼져 있으면 네이버에 보내지 않고, 관리자 화면 '취소·반품·교환 요청' 목록에 올라가게 실패로 보고
+        log(`[자동 처리 꺼짐] ${i.action} 생략 ${i.productOrderId}`);
+        results.push({ claimId: i.claimId, ok: false, error: "자동 처리가 꺼져 있어 처리하지 않았어요. 판매자센터에서 직접 처리해 주세요." });
+        continue;
+      }
       try {
         const r = i.action === "approve_cancel" ? await naver.approveCancel(i.productOrderId) : await naver.rejectReturn(i.productOrderId, i.rejectReason);
         results.push({ claimId: i.claimId, ok: r.ok, error: r.error });

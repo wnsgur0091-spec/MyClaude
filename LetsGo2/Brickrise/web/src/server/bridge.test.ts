@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { parseBridgeOrder, processBridgeOrders, recordConfirmations, recordHeartbeat, BRIDGE_STATE_KEY, type BridgeOrder } from "./bridge";
+import { getBridgeControl, parseBridgeOrder, processBridgeOrders, recordConfirmations, recordHeartbeat, setBridgeControl, BRIDGE_STATE_KEY, type BridgeOrder } from "./bridge";
 import { getStore } from "./db";
 import { MemoryStore } from "./db/memory";
 import { verifyOrder } from "./orderCodes";
@@ -103,5 +103,19 @@ describe("자동 검증·발주확인", () => {
     const s = await getStore().getState<{ lastError: string; lastOkAt: string }>(BRIDGE_STATE_KEY);
     expect(s?.value.lastError).toBe("GW.IP_NOT_ALLOWED");
     expect(s?.value.lastOkAt).toBeTruthy();
+  });
+});
+
+describe("자동 처리 스위치", () => {
+  it("기본값은 꺼짐, 켜고 끄면 시각이 기록되고, 동기화 신호에 실제 적용 상태가 남는다", async () => {
+    expect(await getBridgeControl()).toEqual({ autoProcess: false, changedAt: null });
+    await setBridgeControl(true);
+    const on = await getBridgeControl();
+    expect(on.autoProcess).toBe(true);
+    expect(on.changedAt).not.toBeNull();
+    await setBridgeControl(false);
+    expect((await getBridgeControl()).autoProcess).toBe(false);
+    await recordHeartbeat({ ok: true, dryRun: true, lock: false });
+    expect((await getStore().getState<{ dryRun: boolean; lock: boolean }>(BRIDGE_STATE_KEY))?.value).toMatchObject({ dryRun: true, lock: false });
   });
 });

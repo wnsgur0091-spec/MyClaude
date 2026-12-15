@@ -142,3 +142,12 @@ table.list td.num,table.list th.num{text-align:right}
 .cand-typed input{flex:1;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:15px}
 a.btn{text-decoration:none;text-align:center}
 @media (max-width:640px){.cand{flex-direction:column}.cand-view{width:100%}.cand-list{grid-template-columns:1fr}}
+
+/* 자동 처리 스위치 (긴급 정지) */
+.switch-panel{border-left:6px solid var(--wait)}
+.switch-panel.on{border-left-color:var(--ok)}
+.switch-head{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.switch-help{margin-top:10px;font-size:14px;line-height:1.6;color:var(--ink-2,inherit);background:var(--surface-2);border-radius:10px;padding:10px 14px}
+.switch-help p{margin:6px 0}
+.switch-help ul{margin:6px 0;padding-left:20px}
+.btn.danger{background:var(--bad);color:#fff}
