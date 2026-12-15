@@ -22,6 +22,18 @@ function startOfTodayKst(now = new Date()) {
   return new Date(Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - 9 * 3600_000);
 }
 const STALE_MIN = 30;
+const kstDayKey = (d: Date) => new Date(d.getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+
+/** 어제 대비 증감 표시. better: 늘어나는 게 좋은 값이면 "up", 줄어드는 게 좋은 값이면 "down" */
+function Delta({ diff, better }: { diff: number | null; better: "up" | "down" }) {
+  if (diff === null) return <span className="delta none">어제 기록 없음</span>;
+  if (diff === 0) return <span className="delta zero">어제와 같음</span>;
+  const good = better === "up" ? diff > 0 : diff < 0;
+  return <span className={`delta ${good ? "good" : "bad"}`}>{diff > 0 ? "▲" : "▼"} {Math.abs(diff)} <small>어제 대비</small></span>;
+}
+
+/** 처리 대기 건수는 그때그때 바뀌는 값이라, 날짜별 마지막 값을 저장해 두고 어제 값과 비교한다 (최근 7일만 보관) */
+const PENDING_DAILY_KEY = "admin-pending-daily";
 
 function claimLabel(c: OrderClaim) {
   if (c.claimStatus === "CANCEL_REQUEST") return c.actionStatus === "failed" ? "취소 승인 실패" : "취소 요청";
@@ -73,6 +85,18 @@ export default async function AdminHome() {
   const overdue = bridge ? await listDispatchWarnings(now) : [];
   const pendingCount = pending.length + claims.length + overdue.length;
 
+  // 어제 대비: 오늘 검증 건수는 어제 0시~오늘 0시 건수와, 처리 대기는 어제 마지막으로 본 건수와 비교
+  const todayStart = startOfTodayKst(now);
+  const yesterdayStart = new Date(+todayStart - 86400_000);
+  const yesterdayCount = (await store.countVerificationsSince(yesterdayStart)) - todayCount;
+  const daily = (await store.getState<Record<string, number>>(PENDING_DAILY_KEY))?.value ?? {};
+  const todayKey = kstDayKey(now), yesterdayKey = kstDayKey(yesterdayStart);
+  if (daily[todayKey] !== pendingCount) {
+    const keep = Object.keys(daily).sort().slice(-6);
+    await store.setState(PENDING_DAILY_KEY, { ...Object.fromEntries(keep.map((k) => [k, daily[k]])), [todayKey]: pendingCount });
+  }
+  const pendingDiff = typeof daily[yesterdayKey] === "number" ? pendingCount - daily[yesterdayKey] : null;
+
   // 코드 문제로 대기 중인 주문: 비슷한 미사용 코드 후보와 그 시안
   const cands = await candidatesFor(pending);
   const draftIds = [...new Set([...cands.values()].flat().map((c) => c.draftId))];
@@ -95,7 +119,6 @@ export default async function AdminHome() {
   return (
     <>
       <AutoRefresh />
-      <AutoProcessSwitch autoProcess={control.autoProcess} changedAt={control.changedAt} applied={applied} appliedAt={bv?.lastSeenAt ?? null} />
       <div className="dash">
         <section className={`panel stat-card ${minsAgo === null ? "" : syncBad ? "bad" : "ok"}`}>
           <div className="label">주문 연동 서버 마지막 동기화</div>
@@ -109,12 +132,12 @@ export default async function AdminHome() {
         </section>
         <section className={`panel stat-card ${pendingCount ? "bad" : "ok"}`}>
           <div className="label">처리 대기</div>
-          <b>{pendingCount}건</b>
+          <b>{pendingCount}건 <Delta diff={pendingDiff} better="down" /></b>
           <span className="small">{pendingCount ? "불일치·코드 없음·발주확인 실패·취소·반품 요청·발송 기한 임박. 아래 목록에서 처리해 주세요." : "처리할 주문이 없어요."}</span>
         </section>
         <section className="panel stat-card">
           <div className="label">오늘 검증한 주문</div>
-          <b>{todayCount}건</b>
+          <b>{todayCount}건 <Delta diff={todayCount - yesterdayCount} better="up" /></b>
           <span className="small">판매자센터의 오늘 신규 주문 수와 같은지 비교해 주세요.</span>
         </section>
       </div>
@@ -262,6 +285,7 @@ export default async function AdminHome() {
           </div>
         )}
       </section>
+      <AutoProcessSwitch autoProcess={control.autoProcess} changedAt={control.changedAt} applied={applied} appliedAt={bv?.lastSeenAt ?? null} />
     </>
   );
 }
