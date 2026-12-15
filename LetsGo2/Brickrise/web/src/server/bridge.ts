@@ -123,7 +123,26 @@ export async function pendingConfirms() {
   }));
 }
 
-export type BridgeHeartbeat = { ok: boolean; ordersSeen?: number; polledTo?: string; error?: string | null; version?: string };
+export type BridgeHeartbeat = {
+  ok: boolean; ordersSeen?: number; polledTo?: string; error?: string | null; version?: string;
+  /** 이번 조회에 실제 적용한 상태: true면 네이버에 쓰는 동작(발주확인·취소 승인·반품 거부)을 하지 않았음 */
+  dryRun?: boolean;
+  /** 연동 서버 .env DRY_RUN=1 (서버 잠금: 관리자 스위치와 관계없이 항상 꺼짐) */
+  lock?: boolean;
+};
+
+/** 관리자 화면 '자동 처리' 스위치 (켜짐이어야 연동 서버가 네이버에 쓰는 동작을 한다). 기본값 꺼짐 */
+export const BRIDGE_CONTROL_KEY = "bridge-control";
+export type BridgeControl = { autoProcess: boolean; changedAt: string | null };
+
+export async function getBridgeControl(): Promise<BridgeControl> {
+  const s = await getStore().getState<BridgeControl>(BRIDGE_CONTROL_KEY);
+  return { autoProcess: s?.value.autoProcess === true, changedAt: s?.value.changedAt ?? null };
+}
+
+export async function setBridgeControl(autoProcess: boolean) {
+  await getStore().setState(BRIDGE_CONTROL_KEY, { autoProcess, changedAt: new Date().toISOString() } satisfies BridgeControl);
+}
 export const BRIDGE_STATE_KEY = "naver-bridge";
 
 /** 주문 연동 서버가 조회를 마칠 때마다 보내는 신호 (관리자 화면 '마지막 동기화') */
@@ -138,5 +157,7 @@ export async function recordHeartbeat(h: BridgeHeartbeat) {
     ordersSeen: h.ordersSeen ?? 0,
     polledTo: h.polledTo ?? null,
     version: h.version ?? null,
+    dryRun: h.dryRun ?? null,
+    lock: h.lock ?? null,
   });
 }

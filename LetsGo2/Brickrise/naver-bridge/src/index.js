@@ -24,16 +24,36 @@ async function heartbeat(body) {
   catch (e) { log("동기화 신호 전송 실패:", e.message); }
 }
 
+/**
+ * 이번 조회에서 네이버에 쓰는 동작(발주확인·취소 승인·반품 거부)을 할지.
+ * .env DRY_RUN=1이면 서버 잠금(항상 끔). 아니면 브릭라이즈 관리자 화면의 '자동 처리' 스위치를 따른다.
+ * 스위치를 읽지 못하면 안전하게 끈다.
+ */
+let lastMode = null;
+async function decideDryRun() {
+  if (cfg.dryRun) return true;
+  try {
+    const c = await brickrise.post("/api/bridge/control", {});
+    return c.autoProcess !== true;
+  } catch (e) {
+    log("자동 처리 스위치를 읽지 못해 이번 조회는 꺼짐으로 동작:", e.message);
+    return true;
+  }
+}
+
 async function tick() {
   const state = loadState(cfg.stateFile);
+  const dryRun = await decideDryRun();
+  const mode = cfg.dryRun ? "서버 잠금(DRY_RUN=1)" : dryRun ? "꺼짐" : "켜짐";
+  if (mode !== lastMode) { log(`자동 처리: ${mode}`); lastMode = mode; }
   try {
-    const r = await syncOnce({ naver, brickrise, state, dryRun: cfg.dryRun, startFrom: cfg.startFrom, log });
+    const r = await syncOnce({ naver, brickrise, state, dryRun, startFrom: cfg.startFrom, log });
     saveState(cfg.stateFile, { ...state, cursor: r.cursor });
-    log(`조회 완료: 주문 ${r.ordersSeen}건, 발주확인 ${r.confirmed}건, 실패 ${r.failed}건, 취소·반품 ${r.claimsSeen}건, 발송 ${r.shipmentsSeen}건${cfg.dryRun ? " (DRY_RUN)" : ""}`);
-    await heartbeat({ ok: true, ordersSeen: r.ordersSeen, polledTo: r.cursor });
+    log(`조회 완료: 주문 ${r.ordersSeen}건, 발주확인 ${r.confirmed}건, 실패 ${r.failed}건, 취소·반품 ${r.claimsSeen}건, 발송 ${r.shipmentsSeen}건 (자동 처리 ${mode})`);
+    await heartbeat({ ok: true, ordersSeen: r.ordersSeen, polledTo: r.cursor, dryRun, lock: cfg.dryRun });
   } catch (e) {
     log("조회 실패:", e.message);
-    await heartbeat({ ok: false, error: e.message });
+    await heartbeat({ ok: false, error: e.message, dryRun, lock: cfg.dryRun });
   }
 }
 
@@ -41,12 +61,13 @@ const args = process.argv.slice(2);
 if (args.includes("--check")) {
   await naver.getToken();
   log("네이버 커머스 API 토큰 발급 성공 (등록한 IP에서 호출됨)");
-  await heartbeat({ ok: true, ordersSeen: 0 });
-  log("브릭라이즈 연결 성공");
+  const dryRun = await decideDryRun();
+  await heartbeat({ ok: true, ordersSeen: 0, dryRun, lock: cfg.dryRun });
+  log(`브릭라이즈 연결 성공 · 자동 처리 ${cfg.dryRun ? "서버 잠금(DRY_RUN=1)" : dryRun ? "꺼짐 (관리자 화면에서 켤 수 있음)" : "켜짐"}`);
 } else if (args.includes("--once")) {
   await tick();
 } else {
-  log(`naver-bridge ${VERSION} 시작: ${cfg.pollMinutes}분마다 조회${cfg.dryRun ? ", DRY_RUN(발주확인 안 함)" : ""}`);
+  log(`naver-bridge ${VERSION} 시작: ${cfg.pollMinutes}분마다 조회${cfg.dryRun ? ", 서버 잠금(DRY_RUN=1): 네이버에 쓰는 동작 안 함" : ", 자동 처리는 관리자 화면 스위치를 따름"}`);
   let running = false;
   const loop = async () => { if (running) return; running = true; try { await tick(); } finally { running = false; } };
   await loop();

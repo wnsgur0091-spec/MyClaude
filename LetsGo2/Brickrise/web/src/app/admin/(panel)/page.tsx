@@ -5,7 +5,8 @@ import { ResolveButton } from "@/components/admin/ResolveButton";
 import { AutoRefresh } from "@/components/admin/AutoRefresh";
 import { CodeCandidates, type CandidateView } from "@/components/admin/CodeCandidates";
 import { candidatesFor, isCodeProblem } from "@/server/candidates";
-import { BRIDGE_STATE_KEY } from "@/server/bridge";
+import { BRIDGE_STATE_KEY, getBridgeControl } from "@/server/bridge";
+import { AutoProcessSwitch, type AppliedState } from "@/components/admin/AutoProcessSwitch";
 import { cancelWarning } from "@/server/claims";
 import { listDispatchWarnings, summarizeShipment } from "@/server/shipments";
 import type { OrderClaim, OrderShipment, OrderVerification } from "@/server/db";
@@ -29,7 +30,7 @@ function claimLabel(c: OrderClaim) {
   return c.claimStatus;
 }
 
-type BridgeState = { lastSeenAt?: string; lastOkAt?: string | null; lastError?: string | null; ordersSeen?: number };
+type BridgeState = { lastSeenAt?: string; lastOkAt?: string | null; lastError?: string | null; ordersSeen?: number; dryRun?: boolean | null; lock?: boolean | null };
 
 const sourceBadge = (v: OrderVerification) => (v.source === "bridge" ? <span className="badge">자동</span> : <span className="badge">수동</span>);
 type Ship = ReturnType<typeof summarizeShipment>;
@@ -87,9 +88,14 @@ export default async function AdminHome() {
   const last = bridge?.value.lastSeenAt ? new Date(bridge.value.lastSeenAt) : null;
   const minsAgo = last ? Math.floor((+now - +last) / 60000) : null;
   const syncBad = minsAgo === null || minsAgo > STALE_MIN || !!bridge?.value.lastError;
+  // 자동 처리 스위치: 설정값과, 연동 서버가 마지막 조회에 실제로 적용한 상태
+  const control = await getBridgeControl();
+  const bv = bridge?.value;
+  const applied: AppliedState = !bv || typeof bv.dryRun !== "boolean" ? "unknown" : bv.lock ? "locked" : bv.dryRun ? "off" : "on";
   return (
     <>
       <AutoRefresh />
+      <AutoProcessSwitch autoProcess={control.autoProcess} changedAt={control.changedAt} applied={applied} appliedAt={bv?.lastSeenAt ?? null} />
       <div className="dash">
         <section className={`panel stat-card ${minsAgo === null ? "" : syncBad ? "bad" : "ok"}`}>
           <div className="label">주문 연동 서버 마지막 동기화</div>

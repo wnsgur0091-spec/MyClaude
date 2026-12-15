@@ -8,6 +8,7 @@ export async function POST(req: NextRequest) {
   if (denied) return denied;
   const b = (await req.json().catch(() => null)) as BridgeHeartbeat | null;
   if (!b || typeof b.ok !== "boolean") return NextResponse.json({ error: "ok 값이 필요합니다." }, { status: 400 });
-  await recordHeartbeat({ ok: b.ok, ordersSeen: Number(b.ordersSeen) || 0, polledTo: b.polledTo, error: b.error ? String(b.error).slice(0, 500) : null, version: b.version });
+  await recordHeartbeat({ ok: b.ok, ordersSeen: Number(b.ordersSeen) || 0, polledTo: b.polledTo, error: b.error ? String(b.error).slice(0, 500) : null, version: b.version,
+    dryRun: typeof b.dryRun === "boolean" ? b.dryRun : undefined, lock: typeof b.lock === "boolean" ? b.lock : undefined });
   return NextResponse.json({ ok: true });
 }

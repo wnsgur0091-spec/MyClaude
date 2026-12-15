@@ -131,7 +131,7 @@ test("클레임 상세를 브릭라이즈 형식으로 (currentClaim 우선)", (
   ]);
 });
 
-test("취소 요청은 승인, 단순 변심 반품은 거부를 실행하고 결과 보고 (DRY_RUN이면 생략)", async () => {
+test("취소 요청은 승인, 단순 변심 반품은 거부를 실행하고 결과 보고 (자동 처리 꺼짐이면 판매자센터 처리로 보고)", async () => {
   const calls = { approve: [], reject: [], posts: [] };
   const naver = {
     changedSince: async () => [{ orderId: "O1", productOrderId: "P1", lastChangedType: "CLAIM_REQUESTED" }, { orderId: "O2", productOrderId: "P2", lastChangedType: "CLAIM_REQUESTED" }],
@@ -158,7 +158,9 @@ test("취소 요청은 승인, 단순 변심 반품은 거부를 실행하고 �
   calls.approve.length = 0; calls.reject.length = 0; calls.posts.length = 0;
   await syncOnce({ naver, brickrise, state: {}, dryRun: true });
   assert.deepEqual([calls.approve, calls.reject], [[], []]);
-  assert.equal(calls.posts.length, 1);
+  // 자동 처리 꺼짐: 네이버에는 안 보내고, 관리자 화면 목록에 올라가게 실패로 보고
+  assert.deepEqual(calls.posts.map(([p]) => p), ["/api/bridge/claims", "/api/bridge/claim-results"]);
+  assert.deepEqual(calls.posts[1][1].results.map((r) => [r.claimId, r.ok]), [["C1", false], ["C2", false]]);
 });
 
 test("취소 요청 중인 상품주문은 발주확인 대상에서 빠진다", () => {
