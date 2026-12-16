@@ -213,9 +213,9 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",
 
 /* ---------- 무료 횟수 ---------- */
 function today(){const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()}
-function getUses(){let o=null;try{o=JSON.parse(localStorage.getItem("brickrise-demo-uses")||"null")}catch(e){o=memUses}
+function getUses(){let o=null;try{o=JSON.parse(localStorage.getItem("brickrize-demo-uses")||"null")}catch(e){o=memUses}
   if(!o||o.date!==today())o={date:today(),used:0};return o}
-function setUses(o){memUses=o;try{localStorage.setItem("brickrise-demo-uses",JSON.stringify(o))}catch(e){}}
+function setUses(o){memUses=o;try{localStorage.setItem("brickrize-demo-uses",JSON.stringify(o))}catch(e){}}
 const left=()=>Math.max(0,3-getUses().used);
 
 /* ---------- 색 변환 ---------- */
@@ -488,7 +488,7 @@ async function runCheck(){
   if(!reuse){u.used++;setUses(u);S.lastKey=key}
   setDot("g","ok",`블럭 ${count(S.model).toLocaleString()}개`);await wait(400);show("result")}
 async function runShip(){
-  if(window.qrcode){try{const q=qrcode(0,"M");q.addData("https://brickrise.example/m/"+S.code+".pdf");q.make();$("#qr").innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true})}catch(e){}}
+  if(window.qrcode){try{const q=qrcode(0,"M");q.addData("https://brickrize.example/m/"+S.code+".pdf");q.make();$("#qr").innerHTML=q.createSvgTag({cellSize:3,margin:0,scalable:true})}catch(e){}}
   if(!$("#qr").innerHTML)$("#qr").innerHTML=`<div class="code" style="font-size:12px">QR</div>`;
   const P=S.pay,entered=String(P.code||"").trim().toUpperCase(),need=price().qty;
   const stop=(k,txt,msg)=>{setDot(k,"bad",txt);$("#vermsg").innerHTML=`<div class="notice warn">${msg}</div><div class="row" style="margin-top:10px"><button class="btn ghost" data-act="go" data-to="pay">올바르게 다시 결제 (데모)</button></div>`};

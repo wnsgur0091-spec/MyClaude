@@ -5,7 +5,7 @@ import { MemoryStore } from "./db/memory";
 import { verifyOrder } from "./orderCodes";
 import type { OrderCode } from "./db/types";
 
-const g = globalThis as unknown as { __brickriseStore?: unknown };
+const g = globalThis as unknown as { __brickrizeStore?: unknown };
 
 /** 평면 10cm, 블럭 59개 → 19,900 + 6 × 150 + 3,000 = 23,800원 */
 function order(over: Partial<BridgeOrder> = {}, code = "br-2d10-k7q2", qty = 6): BridgeOrder {
@@ -27,7 +27,7 @@ async function seedCode(code = "BR-2D10-K7Q2") {
   await getStore().createOrderCode(oc);
 }
 
-beforeEach(() => { g.__brickriseStore = new MemoryStore(); });
+beforeEach(() => { g.__brickrizeStore = new MemoryStore(); });
 
 describe("네이버 주문 해석", () => {
   it("옵션 문구에서 형태·크기·주문 코드, 추가상품에서 수량, 배송비는 한 번만", () => {

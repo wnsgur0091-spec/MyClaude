@@ -9,12 +9,12 @@
  *   node scripts/rehearsal.js return <테스트 주문번호> [simple|broken]
  *   node scripts/rehearsal.js sync      (새 변경 없이 1회 조회: 관리자 재검증 주문 발주확인)
  *
- * 필요한 값 (.env 또는 환경변수): BRICKRISE_URL, BRIDGE_SECRET (Vercel과 같은 값)
+ * 필요한 값 (.env 또는 환경변수): BRICKRIZE_URL, BRIDGE_SECRET (Vercel과 같은 값)
  * 테스트 주문번호는 TEST로 시작하고, scripts/rehearsal.json에 기억해 둔다.
  * 네이버를 실제로 호출하지 않으므로 커머스 API 키·고정 IP가 없어도 된다.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { BrickriseClient } from "../src/brickrise.js";
+import { BrickrizeClient } from "../src/brickrize.js";
 import { config, loadEnv } from "../src/config.js";
 import { syncOnce } from "../src/sync.js";
 
@@ -31,8 +31,8 @@ const flag = (args, name) => { const i = args.indexOf(name); return i >= 0 ? arg
 
 loadEnv();
 const cfg = config();
-if (!cfg.brickriseUrl || !cfg.bridgeSecret) fail(".env에 BRICKRISE_URL과 BRIDGE_SECRET을 넣어 주세요 (BRIDGE_SECRET은 Vercel 환경변수와 같은 값).");
-const brickrise = new BrickriseClient({ baseUrl: cfg.brickriseUrl, secret: cfg.bridgeSecret });
+if (!cfg.brickrizeUrl || !cfg.bridgeSecret) fail(".env에 BRICKRIZE_URL과 BRIDGE_SECRET을 넣어 주세요 (BRIDGE_SECRET은 Vercel 환경변수와 같은 값).");
+const brickrize = new BrickrizeClient({ baseUrl: cfg.brickrizeUrl, secret: cfg.bridgeSecret });
 
 /** 가짜 네이버: 정해 둔 변경 1건과 그 상세만 돌려주고, 발주확인·취소 승인·반품 거부는 성공으로 답한다 */
 function fakeNaver(changeType, details) {
@@ -69,7 +69,7 @@ function orderDetails(orderId, o, status, extra = {}) {
 }
 
 async function run(changeType, details) {
-  const r = await syncOnce({ naver: fakeNaver(changeType, details), brickrise, state: {}, log: (m) => log(`  ${m}`) });
+  const r = await syncOnce({ naver: fakeNaver(changeType, details), brickrize, state: {}, log: (m) => log(`  ${m}`) });
   return r;
 }
 
@@ -78,7 +78,7 @@ const now = new Date();
 
 if (cmd === "sync") {
   log("새 변경 없이 1회 조회 (발주확인 대기 주문 처리)");
-  const r = await syncOnce({ naver: idleNaver(), brickrise, state: {}, log: (m) => log(`  ${m}`) });
+  const r = await syncOnce({ naver: idleNaver(), brickrize, state: {}, log: (m) => log(`  ${m}`) });
   log(`\n발주확인 ${r.confirmed}건, 실패 ${r.failed}건`);
 } else if (cmd === "pay") {
   const m = /^BR-(2D|3D)(05|10|15)-[A-Z0-9]{4}$/i.exec(target ?? "");
