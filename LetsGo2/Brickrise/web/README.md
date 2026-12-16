@@ -1,4 +1,4 @@
-# Brickrise 웹 (Next.js)
+# Brickrize 웹 (Next.js)
 
 브릭라이즈 고객 화면, 관리자 화면, 서버 API를 담은 Next.js(App Router, TypeScript) 프로젝트입니다.
 결정 사항과 규칙은 상위 폴더의 [`CLAUDE.md`](../CLAUDE.md)를 따릅니다.
@@ -55,7 +55,7 @@ npm run build     # 운영 빌드
 
 ## Vercel 배포
 
-이 저장소에는 이미 FashionCheck용 Vercel 프로젝트가 연결되어 있으므로, Brickrise는 **새 Vercel 프로젝트**로 따로 만듭니다.
+이 저장소에는 이미 FashionCheck용 Vercel 프로젝트가 연결되어 있으므로, Brickrize는 **새 Vercel 프로젝트**로 따로 만듭니다.
 
 1. Vercel 대시보드 → Add New → Project → `wnsgur0091-spec/MyClaude` 저장소 선택
 2. **Root Directory**를 `LetsGo2/Brickrise/web`으로 지정 (Framework: Next.js 자동 인식)

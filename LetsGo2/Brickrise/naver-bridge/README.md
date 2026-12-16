@@ -43,7 +43,7 @@
 
 네이버 쪽만 가짜로 만들고, 이 서버의 조회·처리 코드와 브릭라이즈 사이트는 실제 것을 써서 흐름을 시험합니다. 커머스 API 키·고정 IP 없이 **내 PC**에서 돌릴 수 있습니다 (Node.js 20 이상).
 
-1. Vercel 환경변수에 `BRIDGE_SECRET`(24자 이상)을 넣고 Redeploy. 같은 값을 이 폴더 `.env`에 `BRICKRISE_URL=https://brickrise.vercel.app`과 함께 넣습니다.
+1. Vercel 환경변수에 `BRIDGE_SECRET`(24자 이상)을 넣고 Redeploy. 같은 값을 이 폴더 `.env`에 `BRICKRIZE_URL=https://brickrize.vercel.app`과 함께 넣습니다.
 2. 브릭라이즈 사이트에서 시안을 만들고 주문 코드를 받습니다.
 3. 아래 명령을 차례로 실행하고, 매번 관리자 화면을 새로고침해 확인합니다.
 
@@ -121,7 +121,7 @@ cp .env.example .env && nano .env
 ```
 
    - `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`: 커머스API센터 애플리케이션 값
-   - `BRICKRISE_URL`: 브릭라이즈 사이트 주소
+   - `BRICKRIZE_URL`: 브릭라이즈 사이트 주소
    - `BRIDGE_SECRET`: 24자 이상 무작위 문자열 (`openssl rand -hex 32`로 만들 수 있음)
    - `POLL_MINUTES=1`
    - **`DRY_RUN=1`** (서버 잠금: 관리자 스위치와 관계없이 발주확인·취소 승인·반품 거부를 하지 않고 조회·검증만. 처음 연결 확인용)

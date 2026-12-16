@@ -5,8 +5,8 @@ import { dispatchDeadline, processBridgeShipments, summarizeShipment } from "./s
 import { processBridgeOrders, type BridgeOrder } from "./bridge";
 import type { OrderCode } from "./db/types";
 
-const g = globalThis as unknown as { __brickriseStore?: unknown };
-beforeEach(() => { g.__brickriseStore = new MemoryStore(); });
+const g = globalThis as unknown as { __brickrizeStore?: unknown };
+beforeEach(() => { g.__brickrizeStore = new MemoryStore(); });
 
 const order: BridgeOrder = {
   orderId: "O1",

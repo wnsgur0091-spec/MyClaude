@@ -5,8 +5,8 @@ import type { OrderCode } from "./db/types";
 import { candidatesFor, codeDistance, reverifyWithCode } from "./candidates";
 import { pendingConfirms, processBridgeOrders, recordConfirmations, type BridgeOrder } from "./bridge";
 
-const g = globalThis as unknown as { __brickriseStore?: unknown };
-beforeEach(() => { g.__brickriseStore = new MemoryStore(); });
+const g = globalThis as unknown as { __brickrizeStore?: unknown };
+beforeEach(() => { g.__brickrizeStore = new MemoryStore(); });
 
 async function seed(code: string, over: Partial<OrderCode> = {}) {
   const now = new Date();

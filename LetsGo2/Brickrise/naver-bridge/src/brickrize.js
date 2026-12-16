@@ -1,7 +1,7 @@
 /** 브릭라이즈 서버(Vercel)의 연동 API 호출: Authorization: Bearer <BRIDGE_SECRET> */
-export class BrickriseClient {
+export class BrickrizeClient {
   constructor({ baseUrl, secret, fetchImpl = fetch }) {
-    if (!baseUrl) throw new Error("BRICKRISE_URL이 필요합니다");
+    if (!baseUrl) throw new Error("BRICKRIZE_URL이 필요합니다");
     if (!secret || secret.length < 24) throw new Error("BRIDGE_SECRET(24자 이상)이 필요합니다");
     Object.assign(this, { baseUrl: baseUrl.replace(/\/$/, ""), secret, fetch: fetchImpl });
   }

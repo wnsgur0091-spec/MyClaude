@@ -3,8 +3,8 @@ import { cancelWarning, decideClaim, processBridgeClaims, recordClaimResults, RE
 import { getStore } from "./db";
 import { MemoryStore } from "./db/memory";
 
-const g = globalThis as unknown as { __brickriseStore?: unknown };
-beforeEach(() => { g.__brickriseStore = new MemoryStore(); });
+const g = globalThis as unknown as { __brickrizeStore?: unknown };
+beforeEach(() => { g.__brickrizeStore = new MemoryStore(); });
 
 const base = { orderId: "O1", productOrderId: "P1" };
 
