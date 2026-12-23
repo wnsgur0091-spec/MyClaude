@@ -94,10 +94,10 @@ ssh root@<공인 IP>
 curl -s https://api.ipify.org
 ```
 
-7. **Node.js 20 설치:**
+7. **Node.js 22(LTS) 설치:** (Node.js 20은 2026-04 지원 종료)
 
 ```bash
-curl -fsSL https://deb.nodesource.com/setup_20.x | bash - && apt-get install -y nodejs git
+curl -fsSL https://deb.nodesource.com/setup_22.x | bash - && apt-get install -y nodejs git
 ```
 
 8. **코드 받기:** 저장소에서 `LetsGo2/Brickrise/naver-bridge` 폴더만 서버의 `/opt/naver-bridge`로 옮기고 설치합니다.
@@ -118,6 +118,12 @@ cd /opt/naver-bridge && npm ci --omit=dev && chown -R bridge /opt/naver-bridge
 
 ```bash
 cp .env.example .env && nano .env
+```
+
+저장 후 비밀값이 든 파일이라 연동 서버 계정만 읽게 합니다.
+
+```bash
+chown bridge .env && chmod 600 .env
 ```
 
    - `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`: 커머스API센터 애플리케이션 값
