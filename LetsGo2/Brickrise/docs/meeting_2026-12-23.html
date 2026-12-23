@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>브릭라이즈 개발 현황</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  @page { size: A4; margin: 15mm 14mm; }
+  :root { --ink:#1d2433; --sub:#5b6476; --line:#dfe3ea; --soft:#f4f6f9; --ok:#1f8a4c; --warn:#b26a00; --bad:#c0392b; --blue:#2f6fd6; }
+  * { box-sizing: border-box; }
+  body { font-family: "IBM Plex Sans KR", sans-serif; color: var(--ink); font-size: 10pt; line-height: 1.5; margin: 0; background: #fff; }
+  h1 { font-size: 19pt; margin: 0 0 2px; letter-spacing: -0.02em; }
+  .meta { color: var(--sub); font-size: 9.3pt; margin-bottom: 12px; }
+  h2 { font-size: 12pt; margin: 16px 0 6px; padding-bottom: 4px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  table { width: 100%; border-collapse: collapse; margin: 4px 0; font-size: 9.2pt; }
+  th, td { border-bottom: 1px solid var(--line); padding: 5px 6px; text-align: left; vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; }
+  tr { break-inside: avoid; }
+  .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 6px 0 2px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: var(--soft); }
+  .card b { display: block; font-size: 8.6pt; color: var(--sub); font-weight: 500; }
+  .card span { font-size: 10.2pt; font-weight: 600; }
+  .card small { display: block; font-size: 8.6pt; color: var(--sub); margin-top: 2px; }
+  .tag { display: inline-block; padding: 0 7px; border-radius: 10px; font-size: 8.4pt; font-weight: 600; white-space: nowrap; }
+  .ok { background: #e3f4ea; color: var(--ok); }
+  .wait { background: #fff3dc; color: var(--warn); }
+  .todo { background: #eceff4; color: var(--sub); }
+  .need { background: #fde8e6; color: var(--bad); }
+  .mono { font-family: ui-monospace, Menlo, monospace; font-size: 8.8pt; }
+  .pb { break-before: page; }
+  .foot { color: var(--sub); font-size: 8.4pt; margin-top: 12px; }
+  ul { margin: 4px 0; padding-left: 18px; } li { margin: 1px 0; }
+</style>
+</head>
+<body>
+
+<h1>브릭라이즈 개발 현황</h1>
+<div class="meta">정기 회의 자료 · 2026년 12월 23일 · 사이트 · 주문 연동 서버 · 커머스 API · 스마트스토어</div>
+
+<div class="grid">
+  <div class="card"><b>브릭라이즈 사이트 (Vercel)</b><span>운영 중</span><small class="mono">brickrize.vercel.app</small></div>
+  <div class="card"><b>스마트스토어</b><span>상품 판매중</span><small>개인 판매자 '브릭라이즈-테스트'</small></div>
+  <div class="card"><b>주문 연동 서버</b><span>상시 실행 · 자동 처리 켜짐</span><small>네이버 클라우드, 1분마다 조회</small></div>
+  <div class="card"><b>커머스 API</b><span>연결 완료</span><small>애플리케이션 등록 · IP 등록</small></div>
+</div>
+
+<h2>1. 구축 현황</h2>
+<table>
+  <tr><th style="width:20%">구성</th><th>내용</th><th style="width:11%">상태</th></tr>
+  <tr><td><b>브릭라이즈 사이트</b><br><span class="mono">Vercel · Neon DB · Blob</span></td>
+    <td><b>고객:</b> 사진 → 무료 시안 → 주문 코드 발급, 크기별 가격·블럭 최대 개수 표시, 스토어 바로가기<br>
+        <b>관리자:</b> 주문 검증(자동·수동), 처리 대기, 코드 오타 후보·재검증, 작업지시서, 취소·발송 상태 표시, 발송 기한 경고(영업일 5일), 어제 대비 증감, <b>자동 처리 스위치(긴급 정지)</b></td><td><span class="tag ok">완료</span></td></tr>
+  <tr><td><b>주문 연동 서버</b><br><span class="mono">naver-bridge</span></td>
+    <td>네이버 클라우드 Micro 서버(1년 무료) + 고정 공인 IP(월 약 4,000원), Node.js 22, 상시 실행·재부팅 시 자동 시작.
+        1분마다 바뀐 주문 조회 → 브릭라이즈 검증 → 자동 발주확인 / 취소 승인 / 반품 거부 / 발송 정보 기록</td><td><span class="tag ok">운영 중</span></td></tr>
+  <tr><td><b>커머스API센터</b></td><td>'주문 판매자' API 그룹 애플리케이션 등록, API 호출 IP 등록 (개인 판매자도 등록 가능 확인)</td><td><span class="tag ok">완료</span></td></tr>
+  <tr><td><b>스마트스토어</b></td>
+    <td>옵션 6개(평면/입체 × 5/10/15cm), 직접입력 '주문 코드', 배송비 3,000원, 주문제작, 발송기한 영업일 5일, 우체국택배, 1회 최대 1개, 상세 이미지(848px)·상품정보제공고시·A/S 안내</td><td><span class="tag ok">완료</span></td></tr>
+</table>
+
+<h2>2. 이번 기간 주요 결정</h2>
+<table>
+  <tr><th style="width:24%">항목</th><th>결정</th></tr>
+  <tr><td>가격</td><td><b>크기별 정찰제</b>(블럭값 포함) + 배송비 3,000원. 평면 16,900 / 19,900 / 23,900원, 입체 17,900 / 20,900 / 24,900원(AI 비용 +1,000원).
+    추가상품 '블럭 10개'는 필수로 만들 수 없어 폐기</td></tr>
+  <tr><td>블럭 수 상한 (임시)</td><td>평면 60 / 220 / 500개, 입체 150 / 500 / 900개. 넘으면 시안을 만들지 않고 작은 크기·평면 안내 (입체는 AI 담당과 확정 예정)</td></tr>
+  <tr><td>주문 검증</td><td>3단계: 코드 · 옵션 · 금액. 코드 오타는 관리자가 후보 코드로 재검증 (재결제 없음). <b>시안 이미지는 고객에게 보내지 않음</b>(초상권)</td></tr>
+  <tr><td>표기·주소</td><td>영문 <b>Brickrize</b>로 통일, 사이트 <span class="mono">brickrize.vercel.app</span></td></tr>
+  <tr><td>상세설명 링크</td><td>이미지 링크·링크 카드 모두 동작 안 함(실측) → 통 이미지 1장 + QR·주소 글자로 안내</td></tr>
+  <tr><td>발송 기한</td><td>결제 후 영업일 5일(주말·공휴일 제외), 마감 하루 전부터 관리자 경고</td></tr>
+</table>
+
+<h2 class="pb">3. 테스트 결과</h2>
+<table>
+  <tr><th style="width:11%">날짜</th><th>테스트</th><th style="width:13%">결과</th></tr>
+  <tr><td>12/14</td><td>실제 결제 → 판매자센터 옵션 형식(<span class="mono">주문 코드: BR-… / 형태·크기: 입체 10cm</span>), 결제 금액 = 사이트 금액, 관리자 수동 검증</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>12/14</td><td>발주확인 전 고객 취소 → 판매자 승인 없이 즉시 취소·환불</td><td><span class="tag ok">확인</span></td></tr>
+  <tr><td>12/23</td><td>연동 서버 연결: 네이버 토큰 발급(등록 IP), 브릭라이즈 연결</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>12/23</td><td>실제 결제 → 1분 안에 연동 서버가 가져와 <b>자동 검증</b> (서버 잠금 상태, 발주확인 생략)</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>12/23</td><td>관리자 스위치 켜기 → 1분 안에 <b>자동 발주확인</b> (판매자센터 '발송대기', 고객 '상품준비중')</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>12/23</td><td>고객 취소요청 → 1분 안에 <b>자동 승인·환불</b>, 관리자 '취소됨', 작업지시서 "작업하지 마세요"</td><td><span class="tag ok">통과</span></td></tr>
+  <tr><td>-</td><td>코드 오타 → 후보 코드 → 재검증 → 자동 발주확인, 송장 등록 → '발송 완료', 단순 변심 반품 자동 거부</td><td><span class="tag wait">자동 테스트만</span></td></tr>
+</table>
+
+<h2>4. TO-DO</h2>
+<table>
+  <tr><th style="width:5%">#</th><th>할 일</th><th style="width:15%">담당</th><th style="width:13%">시점</th></tr>
+  <tr><td colspan="4"><b>개발</b></td></tr>
+  <tr><td>1</td><td>조립 설명서 PDF(층별 칸 지도) + QR 안내지 생성·인쇄</td><td>웹</td><td><span class="tag need">오픈 전 필수</span></td></tr>
+  <tr><td>2</td><td>생성형 AI(입체 3D) 결과 연동 (API 규격 확정 후 임시 생성기 교체)</td><td>AI 담당 / 웹</td><td><span class="tag need">오픈 전 필수</span></td></tr>
+  <tr><td>3</td><td>개인정보처리방침·약관 페이지</td><td>웹 (+법률 자문)</td><td><span class="tag need">오픈 전 필수</span></td></tr>
+  <tr><td>4</td><td>팀원용 운영 안내 문서 (관리자 화면 사용법, 긴급 정지, 장애 시 연락)</td><td>웹</td><td><span class="tag wait">오픈 직전</span></td></tr>
+  <tr><td>5</td><td>사진 보관 기간 결정 후 자동 삭제</td><td>웹</td><td><span class="tag todo">기간 결정 후</span></td></tr>
+  <tr><td colspan="4"><b>운영·확인</b></td></tr>
+  <tr><td>6</td><td>송장 등록 → '발송 완료' 표시 실전 확인</td><td>운영</td><td><span class="tag todo">다음 주문</span></td></tr>
+  <tr><td>7</td><td>관리자 비밀번호 변경, A/S 전화번호 별도 번호로</td><td>운영</td><td><span class="tag need">오픈 전</span></td></tr>
+  <tr><td>8</td><td>KC 키트 인증 → 상품정보제공고시 교체</td><td>KC 담당</td><td><span class="tag wait">진행 중</span></td></tr>
+  <tr><td>9</td><td>사업자 스토어 개설(사업자 명의자) → 상품 재등록, 커머스 API 애플리케이션 재등록, 연동 설정 교체 (코드 변경 없음, 약 30분)</td><td>명의자 / 운영</td><td><span class="tag todo">사업자 등록 후</span></td></tr>
+  <tr><td>10</td><td>테스트 주문·데이터 정리</td><td>운영</td><td><span class="tag todo">오픈 직전</span></td></tr>
+  <tr><td colspan="4"><b>결정 필요</b></td></tr>
+  <tr><td>11</td><td>입체 크기별 블럭 수 상한 (15cm는 상한에 따라 가격 조정 필요할 수 있음)</td><td>AI 담당 + 팀</td><td><span class="tag need">회의</span></td></tr>
+  <tr><td>12</td><td>3D 생성 API 업체, 하루 AI 비용 상한 여부, 사진 보관 기간</td><td>팀</td><td><span class="tag need">회의</span></td></tr>
+  <tr><td>13</td><td>변호사 자문 (개인정보 동의, 만 14세, 캐릭터 재현, 약관)</td><td>팀</td><td><span class="tag wait">오픈 전</span></td></tr>
+</table>
+
+<div class="foot">비용: 연동 서버 첫 1년 공인 IP 월 약 4,000원(서버 무료), 이후 서버 월 약 1만 원 추가. 비밀번호·시크릿·서버 접속 정보는 이 문서에 넣지 않습니다. 자세한 결정 기록: 저장소 LetsGo2/Brickrise/CLAUDE.md</div>
+</body>
+</html>
