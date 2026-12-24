@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeCode, parseCode } from "@/shared/orderCode";
-import { itemLabel, optionLabel, SHAPES, SIZES, type ShapeType, type SizeCm } from "@/shared/options";
+import { itemLabel, type ShapeType, type SizeCm } from "@/shared/options";
 import { TIER_INFO, TIERS, type Tier } from "@/shared/tiers";
 import { won } from "@/shared/pricing";
 
@@ -15,7 +15,7 @@ type CodeInfo = {
 };
 
 const STEPS = [["code", "주문 코드 확인"], ["opt", "상품 일치"], ["amt", "금액 확인"]] as const;
-/** 상품 선택값: 새 상품은 단계(XS~XL), 예전 옵션 상품은 'solid-10' */
+/** 상품 선택값: 단계(XS~XL). 예전 옵션 상품 코드는 목록에 없어 '상품' 칸이 다름으로 표시됨 (예전 옵션 상품은 판매 종료, 2026-12-24) */
 const itemValue = (x: { tier: Tier | null; type: ShapeType; size: SizeCm }) => x.tier ?? `${x.type}-${x.size}`;
 const NOT_FOUND = "주문 내역이 없습니다. 주문 코드를 다시 확인해 주세요.";
 
@@ -95,9 +95,6 @@ export function VerifyForm() {
         <label htmlFor="v-opt">결제한 상품</label>
         <select id="v-opt" value={f.option} onChange={set("option")}>
           {TIERS.map((t) => <option key={t} value={t}>입체 {TIER_INFO[t].label} ({won(TIER_INFO[t].price)})</option>)}
-          <optgroup label="예전 옵션 상품">
-            {SHAPES.flatMap((t) => SIZES.map((z) => <option key={`${t}-${z}`} value={`${t}-${z}`}>{optionLabel(t, z)}</option>))}
-          </optgroup>
         </select>
         {info && hint("option", itemLabel(info))}
         <label htmlFor="v-amt">결제 금액 (원, 배송비 포함)</label>
