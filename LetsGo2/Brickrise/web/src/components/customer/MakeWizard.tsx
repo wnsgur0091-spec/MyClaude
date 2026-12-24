@@ -3,18 +3,20 @@ import { useEffect, useRef, useState } from "react";
 import { BrickCanvas } from "@/components/BrickCanvas";
 import { CONSENT_ITEMS, type ConsentKey } from "@/shared/consent";
 import { sizeMm, type BrickModel } from "@/shared/model";
-import { CELLS, optionLabel, SIZES, type ShapeType, type SizeCm } from "@/shared/options";
-import { BASE_PRICE, MAX_BLOCKS, won, type Price } from "@/shared/pricing";
+import { type ShapeType, type SizeCm } from "@/shared/options";
+import { won, type Price } from "@/shared/pricing";
+import { TIER_INFO, TIERS, type Tier } from "@/shared/tiers";
 import { preparePhoto } from "./photo";
 
 type Step = "options" | "consent" | "upload" | "check" | "result" | "code";
 const STEP_ORDER: Step[] = ["options", "consent", "upload", "check", "result", "code"];
 
 type DraftView = {
-  id: string; type: ShapeType; size: SizeCm; model: BrickModel; blockCount: number; colorCount: number; isMock: boolean; price: Price;
+  id: string; type: ShapeType; size: SizeCm; tier: Tier | null; label: string;
+  model: BrickModel; blockCount: number; colorCount: number; isMock: boolean; price: Price;
 };
 type CodeView = {
-  code: string; type: ShapeType; size: SizeCm; blockCount: number; blockQty: number;
+  code: string; type: ShapeType; size: SizeCm; tier: Tier | null; label: string; storeUrl: string; blockCount: number; blockQty: number;
   productTotal: number; shippingFee: number; total: number; expiresAt: string;
 };
 type CheckState = "wait" | "run" | "ok" | "bad";
@@ -22,10 +24,9 @@ type Checks = { q: [CheckState, string]; n: [CheckState, string]; g: [CheckState
 
 const initialChecks = (): Checks => ({ q: ["wait", "밝기 · 흐림 · 피사체 크기 · 해상도"], n: ["wait", "기기 기준 하루 3회"], g: ["wait", ""] });
 
-export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
+export function MakeWizard() {
   const [step, setStep] = useState<Step>("options");
-  const [type, setType] = useState<ShapeType>("flat");
-  const [size, setSize] = useState<SizeCm>(10);
+  const [tier, setTier] = useState<Tier>("SM");
   const [session, setSession] = useState<{ consented: boolean; remaining: number; perDay: number } | null>(null);
   const [consent, setConsent] = useState<Record<ConsentKey, boolean>>({ privacy: false, overseas: false, rights: false, age14: false, aiUse: false });
   const [photo, setPhoto] = useState<{ blob: Blob; previewUrl: string } | null>(null);
@@ -72,10 +73,10 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
     setCheckFail(null);
     const c = initialChecks();
     c.q = ["run", c.q[1]];
-    c.g = ["wait", type === "solid" ? "3D 모델 → 디폼블럭 배치" : "픽셀 배치 · 16색 배색"];
+    c.g = ["wait", `3D 모델 → 디폼블럭 배치 (최대 ${TIER_INFO[tier].maxBlocks.toLocaleString()}개)`];
     setChecks({ ...c });
     const fd = new FormData();
-    fd.set("type", type); fd.set("size", String(size));
+    fd.set("tier", tier);
     fd.set("photo", photo.blob, photo.blob.type === "image/png" ? "photo.png" : photo.blob.type === "image/webp" ? "photo.webp" : "photo.jpg");
     let res: Response, data: any;
     try {
@@ -148,20 +149,16 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
           <>
             <h2>어떻게 만들까요?</h2>
             <p className="lead">로그인 없이 바로 시작해요. 무료 시안은 하루 {perDay}번까지 만들 수 있어요.</p>
-            <div className="label">형태</div>
-            <div className="choice c2">
-              <button type="button" className="opt" aria-pressed={type === "flat"} onClick={() => setType("flat")}><b>평면</b><span>사진을 그대로 픽셀 아트로</span></button>
-              <button type="button" className="opt" aria-pressed={type === "solid"} onClick={() => setType("solid")}><b>입체</b><span>AI가 만든 3D 모양으로</span></button>
-            </div>
-            <div className="label">크기 (가로 기준)</div>
-            <div className="choice c3">
-              {SIZES.map((z) => (
-                <button type="button" key={z} className="opt" aria-pressed={size === z} onClick={() => setSize(z)}>
-                  <b>{z}cm</b><span>약 {CELLS[z]}칸 · {won(BASE_PRICE[type][z])} · 블럭 최대 {MAX_BLOCKS[type][z].toLocaleString()}개</span>
+            <div className="label">입체 크기 (블럭 수)</div>
+            <div className="choice">
+              {TIERS.map((t) => (
+                <button type="button" key={t} className="opt tier" aria-pressed={tier === t} onClick={() => setTier(t)}>
+                  <b>{TIER_INFO[t].label}</b><span>블럭 최대 {TIER_INFO[t].maxBlocks.toLocaleString()}개</span><em>{won(TIER_INFO[t].price)}</em>
                 </button>
               ))}
             </div>
-            {size === 5 && type === "solid" && <div className="notice">5cm 입체는 가로 6칸이라 모양이 아주 단순하게 나와요. 시안을 꼭 확인해 주세요.</div>}
+            <p className="small" style={{ margin: 0 }}>AI가 사진으로 3D 모양을 만들고, 고른 블럭 수 안에서 가장 크게 맞춰요. 블럭이 많을수록 크고 자세해요. 배송비 {won(3000)} 별도.</p>
+            {tier === "XS" && <div className="notice">초소형은 블럭이 적어 모양이 아주 단순하게 나와요. 시안을 꼭 확인해 주세요.</div>}
             <div className="spacer" />
             <button type="button" className="btn" disabled={!session} onClick={() => go(session?.consented ? "upload" : "consent")}>다음</button>
           </>
@@ -205,7 +202,7 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
             {photo && <img className="photo" src={photo.previewUrl} alt="올린 사진" />}
             <label className="drop" htmlFor="photo-file"><strong>{photo ? "다른 사진 고르기" : "사진 고르기"}</strong>JPG · PNG · WEBP</label>
             <input id="photo-file" type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => { pickFile(e.target.files?.[0]); e.target.value = ""; }} />
-            {type === "solid" && <div className="notice">사진을 바탕으로 AI가 3D 모델을 생성합니다. 원본 사진은 배송 완료 후 정해진 기간이 지나면 파기됩니다.</div>}
+            <div className="notice">사진을 바탕으로 AI가 3D 모델을 생성합니다. 원본 사진은 배송 완료 후 정해진 기간이 지나면 파기됩니다.</div>
             {error && <div className="notice warn" role="alert">{error}</div>}
             <div className="spacer" />
             <div className="row">
@@ -257,12 +254,12 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
             <div className="stats">
               <div className="stat"><b>{draft.blockCount.toLocaleString()}</b><span>총 블럭 수</span></div>
               <div className="stat"><b>{draft.colorCount}</b><span>사용 색상</span></div>
-              <div className="stat"><b>{draft.size}cm</b><span>{sizeMm(draft.model, draft.type === "flat")}</span></div>
+              <div className="stat"><b>{draft.tier ? TIER_INFO[draft.tier].label : `${draft.size}cm`}</b><span>{sizeMm(draft.model, draft.type === "flat")}</span></div>
             </div>
             <table className="price">
               <tbody>
-                <tr><td>기본 제작비 ({optionLabel(draft.type, draft.size)})</td><td>{won(draft.price.base)}</td></tr>
-                <tr><td>블럭 {draft.blockCount.toLocaleString()}개 (기본 제작비에 포함)</td><td>0원</td></tr>
+                <tr><td>제작비 ({draft.label})</td><td>{won(draft.price.base)}</td></tr>
+                <tr><td>블럭 {draft.blockCount.toLocaleString()}개 (제작비에 포함)</td><td>0원</td></tr>
                 <tr><td>배송비</td><td>{won(draft.price.shipping)}</td></tr>
                 <tr className="total"><td>결제 금액 (배송비 포함)</td><td>{won(draft.price.total)}</td></tr>
               </tbody>
@@ -284,22 +281,21 @@ export function MakeWizard({ naverStoreUrl }: { naverStoreUrl: string }) {
             <div className="card">
               <div className="label">네이버 스토어에서 이렇게 결제하세요</div>
               <ol className="steps">
-                <li>주문 코드 칸에 <b>{code.code}</b> 붙여넣기</li>
-                <li>옵션 <b>{optionLabel(code.type, code.size)}</b> 선택 ({won(BASE_PRICE[code.type][code.size])})<br />
-                  <span className="small">코드 가운데 <b>{code.code.split("-")[1]}</b>가 ‘{optionLabel(code.type, code.size)}’라는 뜻이에요. 옵션을 꼭 같게 골라 주세요.</span></li>
+                <li>아래 버튼으로 <b>{code.label}</b> 상품 페이지 열기</li>
+                <li>‘주문 코드’ 칸에 <b>{code.code}</b> 붙여넣고 결제</li>
               </ol>
               <p className="small" style={{ margin: "8px 0 0" }}>
-                결제 금액 <b>{won(code.total)}</b> = 기본 제작비 {won(code.productTotal)} (블럭 포함) + 배송비 {won(code.shippingFee)}
+                결제 금액 <b>{won(code.total)}</b> = 제작비 {won(code.productTotal)} (블럭 포함) + 배송비 {won(code.shippingFee)}
               </p>
             </div>
             <p className="small" style={{ margin: 0 }}>
               코드는 {new Date(code.expiresAt).toLocaleDateString("ko-KR", { timeZone: "Asia/Seoul" })}까지, 한 번만 쓸 수 있어요.
-              옵션이 코드와 다르면 결제 후 네이버 톡톡으로 연락드려요.
+              다른 크기 상품으로 결제하면 결제 후 네이버 톡톡으로 연락드려요.
             </p>
             <div className="spacer" />
-            {naverStoreUrl
-              ? <a className="btn naver" href={naverStoreUrl} target="_blank" rel="noopener noreferrer">네이버 스토어로 이동</a>
-              : <div className="notice">네이버 스토어 상품 페이지로 돌아가 결제해 주세요.</div>}
+            {code.storeUrl
+              ? <a className="btn naver" href={code.storeUrl} target="_blank" rel="noopener noreferrer" onClick={copyCode}>코드 복사하고 결제하러 가기</a>
+              : <div className="notice">네이버 스토어 ‘브릭라이즈’에서 <b>{code.label}</b> 상품을 찾아 결제해 주세요.</div>}
           </>
         )}
       </main>

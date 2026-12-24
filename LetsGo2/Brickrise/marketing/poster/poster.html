@@ -73,7 +73,7 @@ canvas{display:block}
 .step p{font-size:20px;color:var(--ink-2);line-height:1.5}
 .step em{font-style:normal;font-size:15px;font-weight:700;color:var(--naver);background:#e4f6ea;border-radius:6px;padding:2px 8px;margin-left:8px;vertical-align:4px}
 
-/* 상세 3: 형태·크기·가격 */
+/* 상세 3: 크기(블럭 수)·가격 */
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:34px}
 .two .card{padding:22px;text-align:center}
 .two .view{position:relative;background:var(--surface-2);border-radius:18px;height:270px;display:grid;place-items:center;margin-bottom:16px}
@@ -154,33 +154,35 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
   <span class="eyebrow">이렇게 만들어져요</span>
   <h2 style="font-size:52px;margin-top:18px">주문까지 4단계면 끝</h2>
   <div class="steps">
-    <div class="step"><b class="n">1</b><div><h3>형태·크기 고르고 사진 올리기</h3><p>평면 또는 입체, 5·10·15cm 중에서 골라요.<br>밝은 곳에서 피사체가 크게 나온 사진 1장이면 돼요.</p></div></div>
+    <div class="step"><b class="n">1</b><div><h3>크기 고르고 사진 올리기</h3><p>초소형부터 초대형까지 블럭 수로 5단계 중에서 골라요.<br>밝은 곳에서 피사체가 크게 나온 사진 1장이면 돼요.</p></div></div>
     <div class="step"><b class="n">2</b><div><h3>무료 시안 확인</h3><p>완성 모양, 총 블럭 수, 가격을 바로 보여드려요.<br>마음에 안 들면 다른 사진으로 다시 만들어 보세요.</p></div></div>
-    <div class="step"><b class="n">3</b><div><h3>주문 코드 받고 결제<em>네이버</em></h3><p>시안마다 주문 코드가 나와요. 이 상품 페이지에서<br>주문 코드를 넣고 같은 옵션을 골라 결제해요.</p></div></div>
+    <div class="step"><b class="n">3</b><div><h3>주문 코드 받고 결제<em>네이버</em></h3><p>시안마다 주문 코드가 나와요. 버튼을 누르면 고른 크기의<br>상품 페이지로 바로 가요. 주문 코드를 넣고 결제해요.</p></div></div>
     <div class="step"><b class="n">4</b><div><h3>받아서 조립</h3><p>상자 안 QR을 찍으면 내 키트 전용 조립 설명서가<br>열려요. 층별로 차근차근 쌓으면 완성!</p></div></div>
   </div>
 </section>
 
-<!-- 상세 3: 형태·크기·가격 -->
+<!-- 상세 3: 크기(블럭 수)·가격 — 입체 5단계, 2026-12-24 -->
 <section id="d3" class="d" data-out="03_options_price_860.png">
-  <span class="eyebrow">형태와 크기</span>
-  <h2 style="font-size:52px;margin-top:18px">평면으로, 입체로</h2>
+  <span class="eyebrow">크기와 가격</span>
+  <h2 style="font-size:52px;margin-top:18px">블럭이 많을수록 크고 자세하게</h2>
   <div class="two">
-    <div class="card"><div class="view"><span class="ai">AI 생성 예시</span><canvas data-model="flat100" data-w="300" data-h="250"></canvas></div><h3>평면</h3><p>사진을 그대로 픽셀 아트로<br>액자처럼 세워 두기 좋아요</p></div>
-    <div class="card"><div class="view"><span class="ai">AI 생성 예시</span><canvas data-model="solid100" data-w="310" data-h="260" data-rot="3"></canvas></div><h3>입체</h3><p>AI가 사진으로 3D 모양을 만들어<br>사방에서 볼 수 있어요</p></div>
+    <div class="card"><div class="view"><span class="ai">AI 생성 예시</span><canvas data-model="solid100" data-w="300" data-h="250" data-rot="3"></canvas></div><h3>소형</h3><p>같은 사진, 블럭 414개<br>손바닥에 올라가는 크기</p></div>
+    <div class="card"><div class="view"><span class="ai">AI 생성 예시</span><canvas data-model="solid150" data-w="310" data-h="260" data-rot="3"></canvas></div><h3>대형</h3><p>같은 사진, 블럭 1,238개<br>모양이 더 크고 자세해요</p></div>
   </div>
   <table class="t">
-    <thead><tr><th>크기 (가로 기준)</th><th>가로 칸 수</th><th>평면 기본 제작비</th><th>입체 기본 제작비</th></tr></thead>
+    <thead><tr><th>크기</th><th>블럭 수 (최대)</th><th>제작비 (블럭값 포함)</th></tr></thead>
     <tbody>
-      <tr><td>5cm</td><td>약 6칸</td><td>16,900원</td><td>17,900원</td></tr>
-      <tr><td>10cm</td><td>약 12칸</td><td>19,900원</td><td>20,900원</td></tr>
-      <tr><td>15cm</td><td>약 18칸</td><td>23,900원</td><td>24,900원</td></tr>
+      <tr><td>초소형</td><td>100개</td><td>17,900원</td></tr>
+      <tr><td>소형</td><td>500개</td><td>22,900원</td></tr>
+      <tr><td>중형</td><td>800개</td><td>27,900원</td></tr>
+      <tr><td>대형</td><td>1,500개</td><td>36,900원</td></tr>
+      <tr><td>초대형</td><td>2,500개</td><td>49,900원</td></tr>
     </tbody>
   </table>
   <div class="formula">
-    <b>결제 금액 = 기본 제작비 (블럭값 포함) + 배송비 3,000원</b><br>
-    <span class="ex">예) 평면 10cm → 19,900 + 3,000 = <b>22,900원</b> · 블럭이 많아도 추가 금액 없어요</span><br>
-    <span style="font-size:18px;color:var(--ink-3)">크기마다 들어가는 블럭 수에 상한이 있어요. 시안에서 블럭 수와 금액을 먼저 확인하세요.</span>
+    <b>결제 금액 = 제작비 (블럭값 포함) + 배송비 3,000원</b><br>
+    <span class="ex">예) 중형 → 27,900 + 3,000 = <b>30,900원</b> · 블럭 수 안에서는 추가 금액 없어요</span><br>
+    <span style="font-size:18px;color:var(--ink-3)">AI가 고른 블럭 수 안에서 가장 크게 맞춰요. 실제 크기는 사진 모양에 따라 달라요.</span>
   </div>
 </section>
 
@@ -215,15 +217,15 @@ table.t td{padding:14px 10px;text-align:center;border-bottom:1px solid var(--lin
 <!-- 상세 5: 주문 방법 -->
 <section id="d4" class="d" data-out="05_order_code_860.png">
   <span class="eyebrow">주문 방법 · 꼭 읽어 주세요</span>
-  <h2 style="font-size:52px;margin-top:18px">주문 코드대로 결제해 주세요</h2>
+  <h2 style="font-size:52px;margin-top:18px">주문 코드를 넣고 결제해 주세요</h2>
   <p class="lead" style="margin-top:12px">시안을 만들면 아래처럼 주문 코드가 나와요.</p>
-  <div class="bigcode code">BR-3D10-K7Q2</div>
-  <div class="decode"><div><b>3D</b>입체 (평면은 2D)</div><div><b>10</b>크기 10cm</div><div><b>K7Q2</b>내 시안 번호</div></div>
+  <div class="bigcode code">MD-1224-K7Q2</div>
+  <div class="decode"><div><b>MD</b>크기 (중형)</div><div><b>1224</b>만든 날 (12월 24일)</div><div><b>K7Q2</b>내 시안 번호</div></div>
   <div class="order">
-    <div class="row hl"><span>① 주문 코드</span><div>입력 칸에 <b class="code">BR-3D10-K7Q2</b> 붙여넣기</div></div>
-    <div class="row"><span>② 옵션</span><div>코드와 같은 형태·크기 선택 → <b>입체 10cm</b></div></div>
+    <div class="row"><span>① 상품</span><div>사이트의 <b>결제하러 가기</b> → 코드와 같은 크기 상품 <b>[중형]</b></div></div>
+    <div class="row hl"><span>② 주문 코드</span><div>입력 칸에 <b class="code">MD-1224-K7Q2</b> 붙여넣고 결제</div></div>
   </div>
-  <p class="lead" style="margin-top:24px;font-size:20px">옵션이 코드와 다르면 결제 후 네이버 톡톡으로 연락드려요.<br>주문 코드는 발급 후 7일 동안, 한 번만 쓸 수 있어요.</p>
+  <p class="lead" style="margin-top:24px;font-size:20px">코드와 다른 크기 상품으로 결제하면 네이버 톡톡으로 연락드려요.<br>주문 코드는 발급 후 7일 동안, 한 번만 쓸 수 있어요.</p>
   <p class="lead" style="margin-top:14px;font-size:20px">시안 만들기: <b>brickrize.vercel.app</b></p>
 </section>
 

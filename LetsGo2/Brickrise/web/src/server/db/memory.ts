@@ -19,10 +19,12 @@ export class MemoryStore implements Store {
   }
   async createDraft(d: Draft) { this.drafts.set(d.id, d); }
   async getDraft(id: string) { return this.drafts.get(id) ?? null; }
-  async findReusableDraft(deviceId: string, photoHash: string, type: Draft["type"], size: Draft["size"]) {
+  async findReusableDraft(deviceId: string, photoHash: string, type: Draft["type"], size: Draft["size"], tier: Draft["tier"]) {
     let found: Draft | null = null;
-    for (const d of this.drafts.values())
-      if (d.deviceId === deviceId && d.photoHash === photoHash && d.type === type && d.size === size) if (!found || d.createdAt > found.createdAt) found = d;
+    for (const d of this.drafts.values()) {
+      const same = tier ? d.tier === tier : !d.tier && d.type === type && d.size === size;
+      if (d.deviceId === deviceId && d.photoHash === photoHash && same) if (!found || d.createdAt > found.createdAt) found = d;
+    }
     return found;
   }
   async createOrderCode(oc: OrderCode) {

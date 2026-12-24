@@ -14,7 +14,7 @@ export type CandidateView = {
 /**
  * 처리 대기(코드 문제) 아래에 붙는 후보 코드 목록.
  * 시안은 관리자만 본다. 후보가 다른 고객의 것일 수 있으므로 시안 이미지는 고객에게 보내지 않는다(초상권·개인정보).
- * 톡톡으로 고객에게 사진 내용·시안을 만든 시각·옵션을 물어 관리자 화면의 시안과 비교한 뒤 '이 코드로 재검증'.
+ * 톡톡으로 고객에게 사진 내용·시안을 만든 시각·크기를 물어 관리자 화면의 시안과 비교한 뒤 '이 코드로 재검증'.
  */
 export function CodeCandidates({ verificationId, auto, candidates }: { verificationId: string; auto: boolean; candidates: CandidateView[] }) {
   const router = useRouter();
@@ -22,7 +22,7 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
   const [typed, setTyped] = useState("");
 
   async function reverify(code: string) {
-    if (!window.confirm(`${code} 코드로 이 주문을 다시 검증할까요?\n결제 내용(옵션·금액)은 그대로 두고 코드만 바꿔 검증합니다.`)) return;
+    if (!window.confirm(`${code} 코드로 이 주문을 다시 검증할까요?\n결제 내용(상품·금액)은 그대로 두고 코드만 바꿔 검증합니다.`)) return;
     setBusy(true);
     const r = await fetch(`/api/admin/verifications/${verificationId}/reverify`, {
       method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }),
@@ -46,7 +46,7 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
       <div className="small" style={{ marginBottom: 8 }}>
         {candidates.length
           ? <>결제 내용과 비슷한 <b>미사용 코드</b>예요. 톡톡으로 고객에게 <b>어떤 사진으로 만들었는지, 언제쯤 만들었는지</b> 물어 아래 시안과 비교한 뒤 재검증하세요.</>
-          : <>결제 내용과 맞는 미사용 코드를 찾지 못했어요. 톡톡으로 고객에게 사진 내용·만든 시각·옵션을 물어 확인해 주세요.</>}
+          : <>결제 내용과 맞는 미사용 코드를 찾지 못했어요. 톡톡으로 고객에게 사진 내용·만든 시각·크기를 물어 확인해 주세요.</>}
         <br /><b>시안 이미지는 고객에게 보내지 마세요.</b> 후보가 다른 고객의 시안일 수 있어요.
       </div>
       {candidates.length > 0 && (
@@ -55,7 +55,7 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
         </div>
       )}
       <form className="cand-typed" onSubmit={(e) => { e.preventDefault(); if (typed.trim()) reverify(typed.trim()); }}>
-        <input className="mono" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="고객이 알려 준 코드 BR-2D10-XXXX" aria-label="고객이 알려 준 코드" />
+        <input className="mono" value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="고객이 알려 준 코드 MD-1224-XXXX" aria-label="고객이 알려 준 코드" />
         <button className="btn ghost sm" disabled={busy || !typed.trim()}>이 코드로 재검증</button>
       </form>
     </div>
@@ -64,7 +64,7 @@ export function CodeCandidates({ verificationId, auto, candidates }: { verificat
 
 function Candidate({ c, busy, onPick }: { c: CandidateView; busy: boolean; onPick: () => void }) {
   const tags = [
-    c.sameOption && "옵션 같음", c.sameAmount && "금액 같음",
+    c.sameOption && "상품 같음", c.sameAmount && "금액 같음",
     c.distance !== null && c.distance <= 2 && (c.distance === 0 ? "입력 코드와 같음" : `입력 코드와 ${c.distance}글자 차이`),
   ].filter(Boolean) as string[];
   return (

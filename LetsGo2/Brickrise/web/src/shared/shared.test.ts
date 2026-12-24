@@ -9,7 +9,7 @@ describe("주문 코드", () => {
   it("형식 BR-3D10-XXXX를 만들고 다시 읽는다", () => {
     expect(formatCode("solid", 10, "K7Q2")).toBe("BR-3D10-K7Q2");
     expect(formatCode("flat", 5, "ABCD")).toBe("BR-2D05-ABCD");
-    expect(parseCode(" br-2d15-abcd ")).toEqual({ code: "BR-2D15-ABCD", type: "flat", size: 15 });
+    expect(parseCode(" br-2d15-abcd ")).toEqual({ code: "BR-2D15-ABCD", tier: null, type: "flat", size: 15 });
   });
   it("헷갈리는 문자(I, O, 0, 1)와 잘못된 크기는 거부", () => {
     expect(CODE_CHARS).not.toMatch(/[IO01]/);

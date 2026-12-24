@@ -3,21 +3,24 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { normalizeCode, parseCode } from "@/shared/orderCode";
-import { optionLabel, SHAPES, SIZES, type ShapeType, type SizeCm } from "@/shared/options";
+import { itemLabel, optionLabel, SHAPES, SIZES, type ShapeType, type SizeCm } from "@/shared/options";
+import { TIER_INFO, TIERS, type Tier } from "@/shared/tiers";
 import { won } from "@/shared/pricing";
 
 type Check = { key: string; ok: boolean; title: string; message: string };
 type Result = { passed: boolean; code: string; checks: Check[] };
 type CodeInfo = {
-  code: string; type: ShapeType; size: SizeCm; blockCount: number; blockQty: number;
+  code: string; type: ShapeType; size: SizeCm; tier: Tier | null; blockCount: number; blockQty: number;
   productTotal: number; shippingFee: number; paymentTotal: number; expiresAt: string; usedAt: string | null; naverOrderNo: string | null;
 };
 
-const STEPS = [["code", "주문 코드 확인"], ["opt", "옵션 일치"], ["amt", "금액 확인"]] as const;
+const STEPS = [["code", "주문 코드 확인"], ["opt", "상품 일치"], ["amt", "금액 확인"]] as const;
+/** 상품 선택값: 새 상품은 단계(XS~XL), 예전 옵션 상품은 'solid-10' */
+const itemValue = (x: { tier: Tier | null; type: ShapeType; size: SizeCm }) => x.tier ?? `${x.type}-${x.size}`;
 const NOT_FOUND = "주문 내역이 없습니다. 주문 코드를 다시 확인해 주세요.";
 
 export function VerifyForm() {
-  const [f, setF] = useState({ naverOrderNo: "", code: "", option: "flat-10", amount: "" });
+  const [f, setF] = useState({ naverOrderNo: "", code: "", option: "SM", amount: "" });
   const [info, setInfo] = useState<CodeInfo | null>(null);
   const [res, setRes] = useState<Result | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -39,7 +42,7 @@ export function VerifyForm() {
     const d: CodeInfo = await r.json();
     setInfo(d);
     setF((p) => ({
-      ...p, code: d.code, option: `${d.type}-${d.size}`, amount: String(d.paymentTotal),
+      ...p, code: d.code, option: itemValue(d), amount: String(d.paymentTotal),
       naverOrderNo: d.naverOrderNo ?? p.naverOrderNo,
     }));
   }
@@ -56,9 +59,10 @@ export function VerifyForm() {
     e.preventDefault();
     setBusy(true); setErr(null); setRes(null);
     const [type, size] = f.option.split("-");
+    const item = size ? { type, size: Number(size) } : { tier: f.option };
     const r = await fetch("/api/admin/verify", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ naverOrderNo: f.naverOrderNo, code: f.code, type, size: Number(size), amount: Number(f.amount) }),
+      body: JSON.stringify({ naverOrderNo: f.naverOrderNo, code: f.code, ...item, amount: Number(f.amount) }),
     });
     setBusy(false);
     const data = await r.json().catch(() => ({}));
@@ -69,7 +73,7 @@ export function VerifyForm() {
 
   const differs = (k: "option" | "amount") => {
     if (!info) return false;
-    if (k === "option") return f.option !== `${info.type}-${info.size}`;
+    if (k === "option") return f.option !== itemValue(info);
     return f.amount !== String(info.paymentTotal);
   };
   const hint = (k: "option" | "amount", text: string) =>
@@ -81,18 +85,21 @@ export function VerifyForm() {
         <label htmlFor="v-code">주문 코드 (고객 입력값 그대로)</label>
         <input id="v-code" className="mono" value={f.code} onChange={onCodeChange} onBlur={() => lookup(f.code)}
           onKeyDown={(e) => { if (e.key === "Enter" && !info) { e.preventDefault(); lookup(f.code); } }}
-          placeholder="BR-2D10-XXXX" autoComplete="off" required />
+          placeholder="MD-1224-XXXX" autoComplete="off" required />
         {info && (
           <div className="notice">
             코드 발급 정보로 채웠어요. <b>판매자센터의 실제 결제 내역과 비교해 다른 값은 고친 뒤</b> 검증하세요.
             {info.usedAt && <><br />이미 {new Date(info.usedAt).toLocaleString("ko-KR", { timeZone: "Asia/Seoul" })}에 검증을 통과한 코드예요.</>}
           </div>
         )}
-        <label htmlFor="v-opt">결제 옵션</label>
+        <label htmlFor="v-opt">결제한 상품</label>
         <select id="v-opt" value={f.option} onChange={set("option")}>
-          {SHAPES.flatMap((t) => SIZES.map((z) => <option key={`${t}-${z}`} value={`${t}-${z}`}>{optionLabel(t, z)}</option>))}
+          {TIERS.map((t) => <option key={t} value={t}>입체 {TIER_INFO[t].label} ({won(TIER_INFO[t].price)})</option>)}
+          <optgroup label="예전 옵션 상품">
+            {SHAPES.flatMap((t) => SIZES.map((z) => <option key={`${t}-${z}`} value={`${t}-${z}`}>{optionLabel(t, z)}</option>))}
+          </optgroup>
         </select>
-        {info && hint("option", optionLabel(info.type, info.size))}
+        {info && hint("option", itemLabel(info))}
         <label htmlFor="v-amt">결제 금액 (원, 배송비 포함)</label>
         <input id="v-amt" type="number" inputMode="numeric" min={0} step={1} value={f.amount} onChange={set("amount")} required />
         {info && hint("amount", `${won(info.paymentTotal)} (상품 ${won(info.productTotal)} + 배송비 ${won(info.shippingFee)})`)}

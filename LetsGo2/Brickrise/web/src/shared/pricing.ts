@@ -1,6 +1,8 @@
 import type { ShapeType, SizeCm } from "./options";
+import { TIER_INFO, type Tier } from "./tiers";
 
 /**
+ * 2026-12-24부터 판매는 입체 5단계(`tiers.ts`, calcTierPrice). 아래 형태·크기 가격은 예전 시안·코드 표시용.
  * 판매가: 크기별 정찰제 (2026-12-14 결정). 블럭값은 기본 제작비에 포함되고, 시안의 블럭 수가 상한을 넘으면 시안을 만들지 않는다.
  * 스마트스토어는 추가상품을 필수로 만들 수 없어(고객이 빼고 결제하면 매번 검증 실패) 블럭 수량 결제를 없앴다.
  * 네이버 결제 구조: 옵션(형태·크기) = 기본 제작비, 배송비 3,000원. 결제 금액 = 기본 제작비 + 배송비.
@@ -36,6 +38,12 @@ export type Price = {
 
 export function calcPrice(type: ShapeType, size: SizeCm, blockCount: number, shipping = SHIPPING_FEE): Price {
   const base = BASE_PRICE[type][size];
+  return { base, blockCount, productTotal: base, shipping, total: base + shipping };
+}
+
+/** 입체 단계 가격 (2026-12-24부터 판매 상품). 블럭값 포함 + 배송비 */
+export function calcTierPrice(tier: Tier, blockCount: number, shipping = SHIPPING_FEE): Price {
+  const base = TIER_INFO[tier].price;
   return { base, blockCount, productTotal: base, shipping, total: base + shipping };
 }
 

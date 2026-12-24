@@ -1,6 +1,7 @@
 import "server-only";
 import { parseSize, parseShape, type ShapeType, type SizeCm } from "@/shared/options";
-import { CODE_CHARS } from "@/shared/orderCode";
+import { CODE_SEARCH_RE, EXAMPLE_CODE, normalizeCode, parseCode } from "@/shared/orderCode";
+import { tierFromText } from "@/shared/tiers";
 import { getStore, type OrderVerification } from "./db";
 import { verifyOrder, type PaidInfo } from "./orderCodes";
 import { newId } from "./ids";
@@ -12,7 +13,7 @@ import { newId } from "./ids";
 export type BridgeItem = {
   productOrderId: string;
   productName?: string;
-  /** 상품 옵션 문구. 선택형·직접입력형 옵션이 함께 들어 있음 (예: "형태·크기: 평면 10cm / 주문 코드: BR-2D10-K7Q2") */
+  /** 상품 옵션 문구. 직접입력형 옵션 '주문 코드'가 들어 있음 (예: "주문 코드 (XX-XXXX-XXXX): MD-1224-K7Q2"). 예전 상품은 형태·크기 옵션도 함께 */
   productOption?: string;
   /** 일반/추가 상품 구분 */
   productClass?: string;
@@ -38,36 +39,50 @@ export type BridgeDecision = {
 };
 
 const ADDON_NAME = "블럭 10개";
-const CODE_RE = new RegExp(`BR-(?:2D|3D)(?:05|10|15)-[${CODE_CHARS}]{4}`, "i");
 const OPTION_RE = /(평면|입체)\s*(5|10|15)\s*cm/;
 
 const isAddon = (it: BridgeItem) => (it.productName ?? "").includes(ADDON_NAME) || /추가/.test(it.productClass ?? "");
+
+/**
+ * 주문 정보 글에서 주문 코드 찾기. 입력칸 이름에 형식 예시(예: 'MD-1224-K7Q2')를 넣어도 되도록,
+ * 칸 이름의 예시(EXAMPLE_CODE)는 빼고, 옵션 글·배송 메모에서 찾은 코드 중 마지막 것(고객이 입력한 값)을 쓴다.
+ */
+export function findCode(texts: string[]): string {
+  const found = texts.flatMap((t) => [...t.matchAll(CODE_SEARCH_RE)].map((m) => normalizeCode(m[0])));
+  return found.filter((c) => c !== EXAMPLE_CODE && parseCode(c)).at(-1) ?? "";
+}
 
 /** 네이버 주문 1건(같은 orderId의 상품주문들) → 주문 검증 입력값 */
 export function parseBridgeOrder(o: BridgeOrder): { paid: PaidInfo | null; reason: string | null; productOrderIds: string[] } {
   const productOrderIds = o.items.map((i) => i.productOrderId);
   const main = o.items.find((i) => !isAddon(i));
-  const texts = o.items.flatMap((i) => [i.productOption ?? "", i.shippingMemo ?? ""]);
-  const code = texts.map((t) => CODE_RE.exec(t)?.[0]).find(Boolean)?.toUpperCase() ?? "";
+  const code = findCode(o.items.flatMap((i) => [i.productOption ?? "", i.shippingMemo ?? ""]));
+  if (!main) return { paid: null, reason: "본 상품이 없는 주문", productOrderIds };
 
-  const opt = OPTION_RE.exec(main?.productOption ?? "");
-  const type: ShapeType | null = opt ? parseShape(opt[1] === "평면" ? "flat" : "solid") : null;
-  const size: SizeCm | null = opt ? parseSize(opt[2]) : null;
-  if (!main) return { paid: null, reason: "본 상품(형태·크기 옵션)이 없는 주문", productOrderIds };
-  if (!type || !size) return { paid: null, reason: `옵션을 읽지 못함: "${main.productOption ?? ""}"`, productOrderIds };
-
+  // 결제 금액: 할인 전 금액 기준 (네이버 쿠폰 등 할인은 판매가 검증과 무관). 배송비는 묶음당 한 번
   const qty = o.items.filter(isAddon).reduce((n, i) => n + (i.quantity ?? 0), 0);
-  // 할인 전 금액 기준 (네이버 쿠폰 등 할인은 판매가 검증과 무관). 배송비는 묶음당 한 번
   const goods = o.items.reduce((n, i) => n + (i.totalProductAmount ?? i.totalPaymentAmount ?? 0), 0);
   const delivery = Math.max(0, ...o.items.map((i) => i.deliveryFeeAmount ?? 0));
-  return { paid: { code, naverOrderNo: o.orderId, type, size, qty, amount: goods + delivery }, reason: null, productOrderIds };
+  const amount = goods + delivery;
+
+  // 새 상품 (2026-12-24): 상품 이름의 단계 '[중형]'
+  const tier = tierFromText(main.productName ?? "");
+  if (tier) return { paid: { code, naverOrderNo: o.orderId, tier, type: "solid", size: 10, qty, amount }, reason: null, productOrderIds };
+
+  // 예전 상품: 형태·크기 옵션
+  const opt = OPTION_RE.exec(main.productOption ?? "");
+  const type: ShapeType | null = opt ? parseShape(opt[1] === "평면" ? "flat" : "solid") : null;
+  const size: SizeCm | null = opt ? parseSize(opt[2]) : null;
+  if (!type || !size)
+    return { paid: null, reason: `상품 이름에서 단계를, 옵션에서 형태·크기를 찾지 못함: "${main.productName ?? ""}" / "${main.productOption ?? ""}"`, productOrderIds };
+  return { paid: { code, naverOrderNo: o.orderId, tier: null, type, size, qty, amount }, reason: null, productOrderIds };
 }
 
 /** 옵션을 읽지 못한 주문: 검증 없이 처리 대기로 남긴다 */
 async function saveUnreadable(o: BridgeOrder, productOrderIds: string[], reason: string): Promise<OrderVerification> {
   const v: OrderVerification = {
-    id: newId(), code: o.items.map((i) => CODE_RE.exec(`${i.productOption ?? ""} ${i.shippingMemo ?? ""}`)?.[0]).find(Boolean)?.toUpperCase() ?? "",
-    naverOrderNo: o.orderId, paidType: "flat", paidSize: 10, paidQty: 0, paidAmount: 0, passed: false,
+    id: newId(), code: findCode(o.items.flatMap((i) => [i.productOption ?? "", i.shippingMemo ?? ""])),
+    naverOrderNo: o.orderId, paidType: "flat", paidSize: 10, paidTier: null, paidQty: 0, paidAmount: 0, passed: false,
     checks: [{ key: "opt", ok: false, title: "주문 내용 해석 실패", message: `${reason}. 판매자센터에서 주문을 확인해 수동으로 검증해 주세요.` }],
     createdAt: new Date(), source: "bridge", naverProductOrderIds: productOrderIds, confirmStatus: "not_needed", confirmError: null, resolvedAt: null,
   };

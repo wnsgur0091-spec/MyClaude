@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { config } from "@/server/config";
 import { createDraft } from "@/server/drafts";
 import { getDeviceId, ipHash } from "@/server/request";
-import { parseShape, parseSize } from "@/shared/options";
+import { parseTier } from "@/shared/tiers";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,16 +16,15 @@ export async function POST(req: NextRequest) {
 
   const form = await req.formData().catch(() => null);
   const photo = form?.get("photo");
-  const type = parseShape(form?.get("type"));
-  const size = parseSize(form?.get("size"));
-  if (!type || !size) return NextResponse.json({ error: "bad_request", message: "형태와 크기를 골라 주세요." }, { status: 400 });
+  const tier = parseTier(form?.get("tier"));
+  if (!tier) return NextResponse.json({ error: "bad_request", message: "크기(단계)를 골라 주세요." }, { status: 400 });
   if (!(photo instanceof File) || !ALLOWED.has(photo.type))
     return NextResponse.json({ error: "bad_image", message: "JPG, PNG, WEBP 사진만 올릴 수 있어요." }, { status: 400 });
   if (photo.size > config.maxUploadBytes)
     return NextResponse.json({ error: "bad_image", message: "사진 용량이 너무 커요." }, { status: 413 });
 
   const result = await createDraft({
-    deviceId, ipHash: ipHash(req), type, size, photo: Buffer.from(await photo.arrayBuffer()), mimeType: photo.type,
+    deviceId, ipHash: ipHash(req), tier, photo: Buffer.from(await photo.arrayBuffer()), mimeType: photo.type,
   });
   if (result.ok) return NextResponse.json(result);
   const status = result.error === "no_consent" ? 403 : result.error === "quota" ? 429 : 422;

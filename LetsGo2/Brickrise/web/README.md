@@ -8,7 +8,7 @@
 ```
 web/src/
 ├─ app/
-│  ├─ (customer)/          고객 화면  ·  /  (첫 화면), /make (형태·크기 → 동의 → 사진 → 검사·생성 → 시안 → 주문 코드)
+│  ├─ (customer)/          고객 화면  ·  /  (첫 화면), /make (입체 크기 5단계 → 동의 → 사진 → 검사·생성 → 시안 → 주문 코드)
 │  ├─ admin/               관리자 화면 · /admin/login, /admin (주문 검증·목록), /admin/orders/[code] (작업지시서)
 │  └─ api/                 서버 API
 │     ├─ session/          GET  기기 쿠키 발급, 동의 여부, 오늘 남은 무료 횟수
@@ -65,7 +65,8 @@ npm run build     # 운영 빌드
 4. Settings → Environment Variables에서 직접 추가 (Key·Value 입력, Production·Preview 체크 → Save)
    - `ADMIN_PASSWORD`: 관리자 로그인 비밀번호
    - `SESSION_SECRET`: 길고 무작위인 문자열 (예: `openssl rand -hex 32` 결과)
-   - `NEXT_PUBLIC_NAVER_STORE_URL`: 네이버 스마트스토어 상품 페이지 주소 (선택)
+   - `NAVER_STORE_URLS`: 입체 단계별 스마트스토어 상품 주소 `XS=…,SM=…,MD=…,LG=…,XL=…` (주문 코드 화면의 결제 버튼). 등록 방법은 [`../marketing/smartstore-copy.md`](../marketing/smartstore-copy.md) 0번
+   - `NEXT_PUBLIC_NAVER_STORE_URL`: 예전 단일 상품 주소 (예전 형식 코드용, 선택)
    - `BLOCK_WEIGHT_G`: 블럭 1개 무게 g (선택, 작업지시서 무게 환산)
    - `BRIDGE_SECRET`: 주문 연동 서버와 같은 값 (24자 이상). 자동 연동을 쓸 때만. 설정 방법은 [`../naver-bridge/README.md`](../naver-bridge/README.md)
 5. 환경변수를 추가·변경한 뒤에는 Deployments → 최신 배포의 ⋯ → Redeploy (환경변수는 새 배포부터 적용). 이후 `main`에 머지되면 자동으로 운영 배포되고, PR마다 미리보기 배포가 만들어집니다.
