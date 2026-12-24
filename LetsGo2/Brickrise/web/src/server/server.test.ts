@@ -4,6 +4,8 @@ import { checkQuality } from "./generation/quality";
 import { flatModel } from "./generation/flat";
 import { mockSolidGenerator } from "./generation/solid";
 import { runChecks } from "./orderCodes";
+import { formatTierCode, parseCode } from "@/shared/orderCode";
+import { tierFromText } from "@/shared/tiers";
 import { MemoryStore } from "./db/memory";
 import { createAdminToken, verifyAdminToken } from "./auth";
 import { countBlocks } from "@/shared/model";
@@ -50,11 +52,18 @@ describe("평면 배색", () => {
     // 6칸 격자에서 피사체는 가운데 4×4칸 걸침, 모서리 4칸은 40% 미만이라 빔
     expect(analyzeGrid(img, 6).idx.filter((c) => c >= 0).length).toBe(12);
   });
-  it("입체 임시 생성기는 실루엣을 부풀린다", async () => {
-    const a = analyzeGrid(redSquare(), 12);
-    const m = await mockSolidGenerator.generate({ photo: Buffer.alloc(0), mimeType: "image/png", size: 10, cols: 12, analysis: a });
-    expect(m.Y).toBe(12);
-    expect(countBlocks(m)).toBeGreaterThan(36);
+  it("입체 임시 생성기는 블럭 수 상한 안에서 가장 크게 만든다", async () => {
+    const img = redSquare();
+    const gen = (maxBlocks: number) => mockSolidGenerator.generate({ photo: Buffer.alloc(0), mimeType: "image/png", maxBlocks, analyzeAt: (c) => analyzeGrid(img, c) });
+    const counts: number[] = [];
+    for (const cap of [100, 500, 800, 1500, 2500]) {
+      const m = await gen(cap);
+      expect(countBlocks(m)).toBeLessThanOrEqual(cap);
+      counts.push(countBlocks(m));
+    }
+    // 단계가 클수록 블럭이 많고(크고 자세함), 상한의 절반 이상은 채운다
+    for (let i = 1; i < counts.length; i++) expect(counts[i]).toBeGreaterThan(counts[i - 1]);
+    expect(counts[2]).toBeGreaterThan(400);
   });
 });
 
@@ -80,7 +89,7 @@ describe("주문 검증 3단계", () => {
   const now = new Date("2026-11-23T00:00:00Z");
   const oc: OrderCode = {
     code: "BR-3D10-K7Q2", draftId: "d", type: "solid", size: 10, blockCount: 298, blockQty: 30, productTotal: 19900, shippingFee: 3000,
-    createdAt: now, expiresAt: new Date(now.getTime() + 7 * 86400_000), usedAt: null, orderId: null,
+    createdAt: now, expiresAt: new Date(now.getTime() + 7 * 86400_000), usedAt: null, orderId: null, tier: null,
   };
   const paid = { code: "br-3d10-k7q2", naverOrderNo: "1", type: "solid" as const, size: 10 as const, qty: 30, amount: 22900 };
   const keys = (r: ReturnType<typeof runChecks>) => r.map((c) => `${c.key}:${c.ok ? "ok" : c.title}`);
@@ -94,9 +103,39 @@ describe("주문 검증 3단계", () => {
     expect(keys(runChecks({ ...oc, usedAt: now }, paid, now))).toEqual(["code:이미 사용된 코드"]);
     expect(keys(runChecks(oc, paid, new Date(now.getTime() + 8 * 86400_000)))).toEqual(["code:만료된 코드"]);
   });
-  it("옵션 불일치 / 금액 불일치", () => {
-    expect(keys(runChecks(oc, { ...paid, type: "flat" }, now)).at(-1)).toBe("opt:옵션 불일치");
+  it("상품 불일치 / 금액 불일치", () => {
+    expect(keys(runChecks(oc, { ...paid, type: "flat" }, now)).at(-1)).toBe("opt:상품 불일치");
     expect(keys(runChecks(oc, { ...paid, amount: 19900 }, now)).at(-1)).toBe("amt:금액 불일치"); // 배송비 빠진 금액
+  });
+});
+
+describe("입체 단계 주문 (2026-12-24)", () => {
+  const now = new Date("2026-12-24T03:00:00Z");
+  const oc: OrderCode = {
+    code: "MD-1224-K7Q2", draftId: "d", type: "solid", size: 15, tier: "MD", blockCount: 640, blockQty: 0, productTotal: 27900, shippingFee: 3000,
+    createdAt: now, expiresAt: new Date(now.getTime() + 7 * 86400_000), usedAt: null, orderId: null,
+  };
+  const paid = { code: "md-1224-k7q2", naverOrderNo: "1", tier: "MD" as const, type: "solid" as const, size: 10 as const, qty: 0, amount: 30900 };
+  const keys = (r: ReturnType<typeof runChecks>) => r.map((c) => `${c.key}:${c.ok ? "ok" : c.title}`);
+
+  it("단계·금액이 맞으면 통과 (크기 칸은 보지 않음)", () => {
+    expect(keys(runChecks(oc, paid, now))).toEqual(["code:ok", "opt:ok", "amt:ok"]);
+  });
+  it("다른 단계 상품으로 결제하면 상품 불일치", () => {
+    expect(keys(runChecks(oc, { ...paid, tier: "SM", amount: 25900 }, now)).at(-1)).toBe("opt:상품 불일치");
+    expect(keys(runChecks(oc, { ...paid, tier: null }, now)).at(-1)).toBe("opt:상품 불일치"); // 예전 옵션 상품
+  });
+  it("코드 형식: 단계-발급일(한국 시간)-무작위, 하이픈 없이 입력해도 읽음", () => {
+    expect(formatTierCode("XL", new Date("2026-12-24T16:30:00Z"), "AB23")).toBe("XL-1225-AB23"); // 한국 12/25 01:30
+    expect(parseCode("md1224k7q2")).toMatchObject({ code: "MD-1224-K7Q2", tier: "MD" });
+    expect(parseCode("MD-1224-K7Q0")).toBeNull(); // 헷갈리는 문자 0
+    expect(parseCode("BR-3D10-K7Q2")).toMatchObject({ tier: null, type: "solid", size: 10 }); // 예전 형식
+  });
+  it("상품 이름에서 단계 찾기 ('소형'이 '초소형' 안에 있어도)", () => {
+    expect(tierFromText("[초소형] 사진으로 만드는 입체 블럭 키트")).toBe("XS");
+    expect(tierFromText("[소형] 사진으로 만드는 입체 블럭 키트")).toBe("SM");
+    expect(tierFromText("입체 블럭 키트 초대형")).toBe("XL");
+    expect(tierFromText("사진으로 만드는 맞춤 블럭 키트")).toBeNull();
   });
 });
 
@@ -104,7 +143,7 @@ describe("메모리 저장소", () => {
   it("코드는 한 번만 사용 처리", async () => {
     const s = new MemoryStore();
     const now = new Date();
-    const oc: OrderCode = { code: "BR-2D05-AAAA", draftId: "d", type: "flat", size: 5, blockCount: 1, blockQty: 1, productTotal: 1, shippingFee: 0, createdAt: now, expiresAt: now, usedAt: null, orderId: null };
+    const oc: OrderCode = { code: "BR-2D05-AAAA", draftId: "d", type: "flat", size: 5, blockCount: 1, blockQty: 1, productTotal: 1, shippingFee: 0, createdAt: now, expiresAt: now, usedAt: null, orderId: null, tier: null };
     expect(await s.createOrderCode(oc)).toBe(true);
     expect(await s.createOrderCode({ ...oc })).toBe(false);
     expect(await s.markCodeUsed(oc.code, "o1", now)).toBe(true);

@@ -157,3 +157,8 @@ a.btn{text-decoration:none;text-align:center}
 .delta.good{background:var(--ok-soft);color:var(--ok)}
 .delta.bad{background:var(--bad-soft);color:var(--bad)}
 .delta.zero,.delta.none{background:var(--surface-2);color:var(--wait);font-weight:500}
+/* 입체 단계 선택 (2026-12-24) */
+.opt.tier{display:flex;align-items:center;gap:10px}
+.opt.tier b{display:inline;min-width:56px}
+.opt.tier span{flex:1}
+.opt.tier em{font-style:normal;font-weight:700;color:var(--ink)}

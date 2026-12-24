@@ -11,7 +11,7 @@ beforeEach(() => { g.__brickrizeStore = new MemoryStore(); });
 async function seed(code: string, over: Partial<OrderCode> = {}) {
   const now = new Date();
   const oc: OrderCode = { code, draftId: "d-" + code, type: "flat", size: 10, blockCount: 59, blockQty: 6, productTotal: 20800, shippingFee: 3000,
-    createdAt: new Date(+now - 60_000), expiresAt: new Date(+now + 7 * 86400_000), usedAt: null, orderId: null, ...over };
+    createdAt: new Date(+now - 60_000), expiresAt: new Date(+now + 7 * 86400_000), usedAt: null, orderId: null, tier: null, ...over };
   await getStore().createOrderCode(oc);
 }
 

@@ -20,18 +20,36 @@ export type SolidInput = {
   /** EXIF 회전 반영 전 원본 사진 바이트 */
   photo: Buffer;
   mimeType: string;
-  size: SizeCm;
-  /** 가로 칸 수 (5cm=6, 10cm=12, 15cm=18) */
-  cols: number;
-  /** 평면 배색 결과 (임시 생성기용; 실제 생성기는 쓰지 않아도 됨) */
-  analysis: GridAnalysis;
+  /**
+   * 블럭 수 상한 (입체 단계, 2026-12-24부터). 생성기는 결과가 이 개수를 넘지 않도록 크기(해상도)를 맞춘다.
+   * 실제 생성기: 3D 모델은 한 번만 만들고, 복셀화 해상도를 줄여 가며 상한 안에 들어오는 가장 큰 크기를 고른다.
+   */
+  maxBlocks: number;
+  /** 평면 배색 결과를 원하는 가로 칸 수로 다시 계산 (임시 생성기용; 실제 생성기는 쓰지 않아도 됨) */
+  analyzeAt: (cols: number) => GridAnalysis;
 };
 
-/** 임시 생성기: 실루엣 안쪽일수록 두껍게 부풀린 간이 입체 (docs/demo.html의 puffModel) */
+/** 임시 생성기가 시도하는 가로 칸 수 (큰 것부터). 1칸 = 8mm */
+export const MOCK_COLS = [40, 36, 32, 28, 25, 22, 20, 18, 16, 14, 12, 10, 9, 8, 7, 6, 5, 4];
+
+/** 임시 생성기: 사진 실루엣을 부풀린 간이 입체를, 블럭 수 상한 안에서 가장 크게 */
 export const mockSolidGenerator: SolidGenerator = {
   name: "mock-puff",
   isMock: true,
-  async generate({ analysis: a }) {
+  async generate({ analyzeAt, maxBlocks }) {
+    // 상한 안에 들어오는 가장 큰 크기를 고른다
+    let fallback: BrickModel | null = null;
+    for (const cols of MOCK_COLS) {
+      const m = puff(analyzeAt(cols));
+      fallback = m;
+      if (m.cells.reduce((n, c) => (c >= 0 ? n + 1 : n), 0) <= maxBlocks) return m;
+    }
+    return fallback!;
+  },
+};
+
+/** 실루엣 안쪽일수록 두껍게 부풀린 간이 입체 (docs/demo.html의 puffModel) */
+function puff(a: GridAnalysis): BrickModel {
     const { cols, rows, idx } = a;
     const dist = new Int16Array(cols * rows).fill(999);
     const q: number[] = [];
@@ -60,8 +78,7 @@ export const mockSolidGenerator: SolidGenerator = {
         for (let z = D - 1 - dh; z <= D - 1 + dh; z++) setCell(m, c, rows - 1 - r, z, idx[i]);
       }
     return m;
-  },
-};
+}
 
 export function getSolidGenerator(): SolidGenerator {
   // TODO: 생성형 AI 업체·API 규격 확정 후 실제 생성기로 교체

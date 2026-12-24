@@ -1,5 +1,6 @@
 import type { BrickModel } from "@/shared/model";
 import type { ShapeType, SizeCm } from "@/shared/options";
+import type { Tier } from "@/shared/tiers";
 import type { ConsentAnswers } from "@/shared/consent";
 
 export type ConsentRecord = {
@@ -18,7 +19,10 @@ export type Draft = {
   id: string;
   deviceId: string;
   type: ShapeType;
+  /** 단계 시안은 대략 크기를 5·10·15에 맞춘 값 (DB 호환용) */
   size: SizeCm;
+  /** 입체 단계 (2026-12-24부터). 예전 시안은 null */
+  tier: Tier | null;
   photoHash: string;
   photoKey: string | null;
   generator: string;
@@ -36,6 +40,8 @@ export type OrderCode = {
   draftId: string;
   type: ShapeType;
   size: SizeCm;
+  /** 입체 단계 (새 코드). 예전 코드는 null */
+  tier: Tier | null;
   blockCount: number;
   blockQty: number;
   /** 상품 금액 (배송비 제외) */
@@ -55,6 +61,8 @@ export type OrderVerification = {
   naverOrderNo: string;
   paidType: ShapeType;
   paidSize: SizeCm;
+  /** 결제한 상품의 단계 (스마트스토어 상품 이름에서). 예전 옵션 상품이면 null */
+  paidTier: Tier | null;
   paidQty: number;
   paidAmount: number;
   passed: boolean;
@@ -121,7 +129,7 @@ export interface Store {
 
   createDraft(d: Draft): Promise<void>;
   getDraft(id: string): Promise<Draft | null>;
-  findReusableDraft(deviceId: string, photoHash: string, type: ShapeType, size: SizeCm): Promise<Draft | null>;
+  findReusableDraft(deviceId: string, photoHash: string, type: ShapeType, size: SizeCm, tier: Tier | null): Promise<Draft | null>;
 
   /** 코드가 이미 있으면 false */
   createOrderCode(oc: OrderCode): Promise<boolean>;

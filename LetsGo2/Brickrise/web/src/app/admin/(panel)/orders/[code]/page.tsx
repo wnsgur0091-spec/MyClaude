@@ -7,7 +7,7 @@ import { cancelWarning } from "@/server/claims";
 import { summarizeShipment } from "@/server/shipments";
 import { colorCounts, sizeMm } from "@/shared/model";
 import { normalizeCode } from "@/shared/orderCode";
-import { optionLabel } from "@/shared/options";
+import { itemLabel } from "@/shared/options";
 import { paletteColor, PALETTE } from "@/shared/palette";
 
 const PALETTE_SIZE = PALETTE.length;
@@ -42,7 +42,7 @@ export default async function WorkOrderPage({ params }: { params: Promise<{ code
           <div style={{ flex: "none" }} className="no-print"><PrintButton /></div>
         </div>
         <div className="row" style={{ flexWrap: "wrap" }}>
-          <div><div className="label">옵션</div>{optionLabel(oc.type, oc.size)}</div>
+          <div><div className="label">상품</div>{itemLabel(oc)}</div>
           <div><div className="label">크기</div>{sizeMm(draft.model, draft.type === "flat")}</div>
           <div><div className="label">블럭 수</div>{oc.blockCount.toLocaleString()}개 ({counts.length}색)</div>
           <div><div className="label">피킹 합계 (여분 포함)</div>{totalPick.toLocaleString()}개{w ? ` · 약 ${Math.round(totalPick * w).toLocaleString()}g` : ""}</div>

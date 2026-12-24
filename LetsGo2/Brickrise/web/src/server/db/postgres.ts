@@ -32,9 +32,9 @@ export class PostgresStore implements Store {
 
   async createDraft(d: Draft) {
     const sql = await this.q();
-    await sql`INSERT INTO drafts (id, device_id, shape, size_cm, photo_hash, photo_key, generator, is_mock, model, block_count, color_count, total, created_at)
+    await sql`INSERT INTO drafts (id, device_id, shape, size_cm, photo_hash, photo_key, generator, is_mock, model, block_count, color_count, total, created_at, tier)
       VALUES (${d.id}, ${d.deviceId}, ${d.type}, ${d.size}, ${d.photoHash}, ${d.photoKey}, ${d.generator}, ${d.isMock},
-              ${sql.json(d.model)}, ${d.blockCount}, ${d.colorCount}, ${d.productTotal}, ${d.createdAt})`;
+              ${sql.json(d.model)}, ${d.blockCount}, ${d.colorCount}, ${d.productTotal}, ${d.createdAt}, ${d.tier})`;
   }
   async getDraft(id: string) {
     if (!isUuid(id)) return null;
@@ -42,17 +42,20 @@ export class PostgresStore implements Store {
     const [r] = await sql`SELECT * FROM drafts WHERE id = ${id}`;
     return r ? toDraft(r) : null;
   }
-  async findReusableDraft(deviceId: string, photoHash: string, type: Draft["type"], size: Draft["size"]) {
+  async findReusableDraft(deviceId: string, photoHash: string, type: Draft["type"], size: Draft["size"], tier: Draft["tier"]) {
     const sql = await this.q();
-    const [r] = await sql`SELECT * FROM drafts WHERE device_id = ${deviceId} AND photo_hash = ${photoHash}
-      AND shape = ${type} AND size_cm = ${size} ORDER BY created_at DESC LIMIT 1`;
+    const [r] = tier
+      ? await sql`SELECT * FROM drafts WHERE device_id = ${deviceId} AND photo_hash = ${photoHash} AND tier = ${tier}
+          ORDER BY created_at DESC LIMIT 1`
+      : await sql`SELECT * FROM drafts WHERE device_id = ${deviceId} AND photo_hash = ${photoHash}
+          AND tier IS NULL AND shape = ${type} AND size_cm = ${size} ORDER BY created_at DESC LIMIT 1`;
     return r ? toDraft(r) : null;
   }
 
   async createOrderCode(oc: OrderCode) {
     const sql = await this.q();
-    const rows = await sql`INSERT INTO order_codes (code, draft_id, shape, size_cm, block_count, block_qty, total, shipping_fee, created_at, expires_at)
-      VALUES (${oc.code}, ${oc.draftId}, ${oc.type}, ${oc.size}, ${oc.blockCount}, ${oc.blockQty}, ${oc.productTotal}, ${oc.shippingFee}, ${oc.createdAt}, ${oc.expiresAt})
+    const rows = await sql`INSERT INTO order_codes (code, draft_id, shape, size_cm, block_count, block_qty, total, shipping_fee, created_at, expires_at, tier)
+      VALUES (${oc.code}, ${oc.draftId}, ${oc.type}, ${oc.size}, ${oc.blockCount}, ${oc.blockQty}, ${oc.productTotal}, ${oc.shippingFee}, ${oc.createdAt}, ${oc.expiresAt}, ${oc.tier})
       ON CONFLICT (code) DO NOTHING RETURNING code`;
     return rows.length === 1;
   }
@@ -80,9 +83,9 @@ export class PostgresStore implements Store {
   async saveVerification(v: OrderVerification) {
     const sql = await this.q();
     await sql`INSERT INTO order_verifications (id, code, naver_order_no, paid_shape, paid_size_cm, paid_qty, paid_amount, passed, checks, created_at,
-        source, naver_product_order_ids, confirm_status, confirm_error, resolved_at)
+        source, naver_product_order_ids, confirm_status, confirm_error, resolved_at, paid_tier)
       VALUES (${v.id}, ${v.code}, ${v.naverOrderNo}, ${v.paidType}, ${v.paidSize}, ${v.paidQty}, ${v.paidAmount}, ${v.passed}, ${sql.json(v.checks)}, ${v.createdAt},
-        ${v.source}, ${sql.json(v.naverProductOrderIds)}, ${v.confirmStatus}, ${v.confirmError}, ${v.resolvedAt})`;
+        ${v.source}, ${sql.json(v.naverProductOrderIds)}, ${v.confirmStatus}, ${v.confirmError}, ${v.resolvedAt}, ${v.paidTier})`;
   }
   async listVerifications(limit: number) {
     const sql = await this.q();
@@ -222,12 +225,12 @@ const toConsent = (r: Row): ConsentRecord => ({
 const toDraft = (r: Row): Draft => ({
   id: r.id, deviceId: r.device_id, type: r.shape, size: r.size_cm, photoHash: r.photo_hash, photoKey: r.photo_key,
   generator: r.generator, isMock: r.is_mock, model: r.model, blockCount: r.block_count, colorCount: r.color_count,
-  productTotal: r.total, createdAt: new Date(r.created_at),
+  productTotal: r.total, createdAt: new Date(r.created_at), tier: r.tier ?? null,
 });
 const toCode = (r: Row): OrderCode => ({
   code: r.code, draftId: r.draft_id, type: r.shape, size: r.size_cm, blockCount: r.block_count, blockQty: r.block_qty,
   productTotal: r.total, shippingFee: r.shipping_fee, createdAt: new Date(r.created_at), expiresAt: new Date(r.expires_at),
-  usedAt: r.used_at ? new Date(r.used_at) : null, orderId: r.order_id,
+  usedAt: r.used_at ? new Date(r.used_at) : null, orderId: r.order_id, tier: r.tier ?? null,
 });
 const toClaim = (r: Row): OrderClaim => ({
   id: r.id, naverOrderNo: r.naver_order_no, productOrderId: r.product_order_id, claimType: r.claim_type, claimStatus: r.claim_status,
@@ -238,5 +241,5 @@ const toVerification = (r: Row): OrderVerification => ({
   id: r.id, code: r.code, naverOrderNo: r.naver_order_no, paidType: r.paid_shape, paidSize: r.paid_size_cm,
   paidQty: r.paid_qty, paidAmount: r.paid_amount, passed: r.passed, checks: r.checks, createdAt: new Date(r.created_at),
   source: r.source ?? "manual", naverProductOrderIds: r.naver_product_order_ids ?? [], confirmStatus: r.confirm_status ?? "manual",
-  confirmError: r.confirm_error ?? null, resolvedAt: r.resolved_at ? new Date(r.resolved_at) : null,
+  confirmError: r.confirm_error ?? null, resolvedAt: r.resolved_at ? new Date(r.resolved_at) : null, paidTier: r.paid_tier ?? null,
 });

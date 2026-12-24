@@ -111,6 +111,11 @@ CREATE TABLE IF NOT EXISTS order_shipments (
 );
 CREATE INDEX IF NOT EXISTS order_shipments_order_idx ON order_shipments (naver_order_no);
 
+-- 입체 단계 (2026-12-24 추가). 예전 시안·코드·검증은 NULL
+ALTER TABLE drafts ADD COLUMN IF NOT EXISTS tier text;
+ALTER TABLE order_codes ADD COLUMN IF NOT EXISTS tier text;
+ALTER TABLE order_verifications ADD COLUMN IF NOT EXISTS paid_tier text;
+
 -- 하루 무료 횟수 카운터 (하루 지나면 지워도 되는 값)
 CREATE TABLE IF NOT EXISTS quota_counters (
   day    date NOT NULL,

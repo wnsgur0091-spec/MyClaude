@@ -19,7 +19,7 @@ const order: BridgeOrder = {
 async function passedOrder() {
   const now = new Date();
   const oc: OrderCode = { code: "BR-2D10-K7Q2", draftId: "d", type: "flat", size: 10, blockCount: 59, blockQty: 6, productTotal: 20800, shippingFee: 3000,
-    createdAt: now, expiresAt: new Date(+now + 7 * 86400_000), usedAt: null, orderId: null };
+    createdAt: now, expiresAt: new Date(+now + 7 * 86400_000), usedAt: null, orderId: null, tier: null };
   await getStore().createOrderCode(oc);
   const [r] = await processBridgeOrders([order]);
   expect(r.passed).toBe(true);
