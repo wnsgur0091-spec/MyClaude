@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>브릭라이즈 조립 설명서 (시안)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!--
+  조립 설명서·QR 안내지 디자인 시안 (2026-12-24). 실제 서비스 코드가 아니라 모양을 정하기 위한 원본.
+  ?v=pdf     인쇄용 설명서 (A4, 흑백 인쇄 대비: 칸마다 색 번호)
+  ?v=card    상자에 넣는 QR 안내지 (A6)
+  ?v=mobile  QR을 찍으면 열리는 휴대폰 설명서 (&layer=층 번호 0부터, &hl=강조할 색 번호)
+  샘플: 게임 컨트롤러 사진 → TRELLIS.2 → 블럭화 (marketing/poster/sample-data.js, 블럭 414개, 소형)
+  렌더링: node render.js (docs/manual/README.md)
+-->
+<style>
+:root{--ink:#1b2130;--ink-2:#4b5468;--ink-3:#6b7387;--line:#d8deea;--bg:#eef1f6;--brick:#f4b400;--accent:#2f6fd6;--naver:#03a14a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:"IBM Plex Sans KR",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+h1,h2,.logo{font-family:"Do Hyeon",sans-serif;font-weight:400}
+.logo{display:flex;align-items:center;gap:8px;font-size:22px}
+.logo i{width:24px;height:18px;background:var(--brick);border-radius:4px;position:relative}
+.logo i::before,.logo i::after{content:"";position:absolute;top:-5px;width:7px;height:6px;background:var(--brick);border-radius:2px 2px 0 0}
+.logo i::before{left:3px}.logo i::after{right:3px}
+.mono{font-family:ui-monospace,Menlo,monospace}
+[data-v]{display:none}
+body.v-pdf [data-v=pdf],body.v-card [data-v=card],body.v-mobile [data-v=mobile]{display:block}
+
+/* ---------- 인쇄용 PDF (A4) ---------- */
+@page{size:A4;margin:0}
+.page{width:210mm;height:297mm;background:#fff;margin:0 auto 10mm;padding:14mm 15mm;position:relative;overflow:hidden;page-break-after:always;break-after:page}
+@media print{body{background:#fff}.page{margin:0}}
+.page .foot{position:absolute;left:15mm;right:15mm;bottom:8mm;display:flex;justify-content:space-between;font-size:9pt;color:var(--ink-3);border-top:1px solid var(--line);padding-top:2mm}
+.cover h1{font-size:34pt;margin-top:8mm}
+.cover .sub{font-size:12pt;color:var(--ink-2);margin-top:2mm}
+.cover .hero{margin:8mm 0;height:120mm;display:grid;place-items:center;background:#f5f7fb;border-radius:6mm}
+.facts{display:grid;grid-template-columns:repeat(3,1fr);gap:3mm}
+.facts div{border:1px solid var(--line);border-radius:3mm;padding:3mm 4mm;font-size:9.5pt;color:var(--ink-3)}
+.facts b{display:block;font-size:15pt;color:var(--ink);margin-top:1mm}
+h2.pt{font-size:20pt;margin-bottom:4mm}
+table.parts{width:100%;border-collapse:collapse;font-size:10.5pt}
+table.parts th{background:var(--ink);color:#fff;font-weight:600;padding:2.2mm}
+table.parts td{border-bottom:1px solid var(--line);padding:1.8mm 2.2mm;text-align:center}
+table.parts td.nm{text-align:left}
+.sw{display:inline-block;width:9mm;height:6mm;border-radius:1.5mm;border:1px solid rgba(0,0,0,.25);vertical-align:middle;font-size:8pt;line-height:6mm;font-weight:700}
+.tips{display:grid;grid-template-columns:1fr 1fr;gap:3mm;margin-top:6mm}
+.tips div{border:1px solid var(--line);border-radius:3mm;padding:3mm 4mm;font-size:9.5pt;color:var(--ink-2);line-height:1.5}
+.tips b{display:block;color:var(--ink);font-size:11pt;margin-bottom:1mm}
+.tips em{font-style:normal;font-weight:700;color:var(--accent);margin-right:1.5mm}
+.layer{height:128mm;display:grid;grid-template-columns:1fr 46mm;gap:5mm;border-bottom:1px dashed var(--line);padding:3mm 0}
+.layer:last-of-type{border-bottom:0}
+.layer h3{font-family:"Do Hyeon";font-weight:400;font-size:20pt;grid-column:1/-1;display:flex;align-items:baseline;gap:3mm;height:10mm}
+.layer h3 small{font-family:"IBM Plex Sans KR";font-size:10pt;color:var(--ink-3)}
+.layer .side{display:flex;flex-direction:column;gap:3mm}
+.layer .need{font-size:9.5pt}
+.layer .need div{display:flex;align-items:center;gap:2mm;padding:.8mm 0;border-bottom:1px solid #eef1f6}
+.layer .need b{margin-left:auto}
+.mini{background:#f5f7fb;border-radius:3mm}
+.done h1{font-size:30pt;margin-top:20mm;text-align:center}
+.done p{text-align:center;color:var(--ink-2);margin-top:4mm;font-size:12pt;line-height:1.6}
+.done .hero{margin:10mm auto;height:110mm;display:grid;place-items:center}
+
+/* ---------- QR 안내지 (A6) ---------- */
+.card{width:105mm;height:148mm;background:#fff;margin:0 auto;padding:9mm 9mm 7mm;display:flex;flex-direction:column;align-items:center;text-align:center;border-radius:2mm}
+.card h1{font-size:21pt;line-height:1.2;margin-top:6mm}
+.card .qr{width:52mm;height:52mm;margin:5mm 0 3mm;padding:2.5mm;border:1.2mm solid var(--ink);border-radius:3mm}
+.card .qr img{width:100%;height:100%;display:block}
+.card p{font-size:9pt;color:var(--ink-2);line-height:1.55}
+.card .meta{margin-top:auto;width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--line);padding-top:3mm;font-size:7.5pt;color:var(--ink-3)}
+.card .meta b{display:block;font-size:10pt;color:var(--ink);margin-top:.5mm}
+.card .help{margin-top:3mm;font-size:7.5pt;color:var(--ink-3)}
+
+/* ---------- 휴대폰 설명서 ---------- */
+.m{width:390px;min-height:844px;background:#fff;margin:0 auto;display:flex;flex-direction:column}
+.m header{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line)}
+.m header .code{font-size:12px;color:var(--ink-3)}
+.m .bar{height:5px;background:#eef1f6}.m .bar span{display:block;height:100%;background:var(--accent)}
+.m .top{display:flex;align-items:center;gap:12px;padding:14px 18px 4px}
+.m .top h2{font-size:30px}
+.m .top p{font-size:13px;color:var(--ink-3)}
+.m .top canvas{margin-left:auto;background:#f5f7fb;border-radius:12px}
+.m .map{padding:6px 12px}
+.m .hint{font-size:12.5px;color:var(--ink-2);padding:0 18px;line-height:1.5}
+.m .chips{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px}
+.m .chips span{display:flex;align-items:center;gap:6px;border:2px solid var(--line);border-radius:999px;padding:5px 10px 5px 6px;font-size:13px}
+.m .chips span.on{border-color:var(--accent);background:#eaf1fd}
+.m .chips i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(0,0,0,.2)}
+.m .nav{margin-top:auto;display:grid;grid-template-columns:1fr 2fr;gap:10px;padding:14px 18px 20px;border-top:1px solid var(--line)}
+.m .nav button{font:inherit;font-weight:700;font-size:16px;border-radius:14px;padding:15px;border:0;background:#eef1f6;color:var(--ink)}
+.m .nav button.go{background:var(--accent);color:#fff}
+.m .links{display:flex;justify-content:space-between;padding:0 18px 12px;font-size:12.5px;color:var(--accent)}
+</style>
+</head>
+<body>
+<div data-v="pdf" id="pdf"></div>
+<div data-v="card" id="card"></div>
+<div data-v="mobile" id="mobile"></div>
+
+<script src="../../marketing/poster/sample-data.js"></script>
+<script>
+(async function () {
+  const q = new URLSearchParams(location.search), V = q.get("v") || "pdf";
+  document.body.className = "v-" + V;
+  // 캔버스 글자에 쓸 글꼴을 먼저 받아 둔다
+  await Promise.all(['600 11px "IBM Plex Sans KR"', '700 11px "IBM Plex Sans KR"', '20px "Do Hyeon"'].map((f) => document.fonts.load(f).catch(() => {})));
+  const PAL = DEMO.pal, A = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const ORDER = { code: "SM-1224-K7QX", tier: "소형", url: "brickrize.vercel.app/m/…" };
+
+  /* ---- 모델 (Y = 층, 아래에서 위로. 지도에서 z가 클수록 앞) ---- */
+  function mk(X, Y, Z) { return { X, Y, Z, v: new Int16Array(X * Y * Z).fill(-1), get(x, y, z) { return (x < 0 || y < 0 || z < 0 || x >= X || y >= Y || z >= Z) ? -1 : this.v[(y * Z + z) * X + x]; }, set(x, y, z, c) { this.v[(y * Z + z) * X + x] = c; } }; }
+  function sample(k) { const s = DEMO.sample[k], m = mk(s.X, s.Y, s.Z); for (let i = 0; i < s.d.length; i++) { const ch = s.d[i]; m.v[i] = ch === "." ? -1 : A.indexOf(ch); } return m; }
+  function rotate(m, k) { let cur = m; for (let t = 0; t < ((k % 4) + 4) % 4; t++) { const o = cur, n = mk(o.Z, o.Y, o.X); for (let y = 0; y < o.Y; y++) for (let x = 0; x < n.X; x++) for (let z = 0; z < n.Z; z++) n.set(x, y, z, o.get(z, y, o.Z - 1 - x)); cur = n; } return cur; }
+  const M = rotate(sample("100"), 3);
+
+  /* ---- 계산 ---- */
+  const layerCounts = (y) => { const c = new Map(); for (let z = 0; z < M.Z; z++) for (let x = 0; x < M.X; x++) { const v = M.get(x, y, z); if (v >= 0) c.set(v, (c.get(v) || 0) + 1); } return [...c].sort((a, b) => b[1] - a[1]); };
+  const total = new Map(); for (const v of M.v) if (v >= 0) total.set(v, (total.get(v) || 0) + 1);
+  const totalN = [...total.values()].reduce((a, b) => a + b, 0);
+  const spare = (n) => Math.max(2, Math.ceil(n * 0.05)); // 여분 5% (최소 2개)
+  const lum = (rgb) => 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2];
+  const rgbS = (v) => `rgb(${PAL[v].rgb.join(",")})`;
+  const no = (v) => PAL[v].no;
+  const colName = (x) => String.fromCharCode(65 + x);
+  const sizeText = `${(M.X * 0.8).toFixed(1)} × ${(M.Z * 0.8).toFixed(1)} × ${(M.Y * 0.5).toFixed(1)}cm`;
+
+  /* ---- 그리기 ---- */
+  const shade = (rgb, s) => `rgb(${rgb.map((v) => Math.min(255, Math.round(v * s))).join(",")})`;
+  const gray = (rgb, s) => { const g = Math.round((lum(rgb) * 0.35 + 200 * 0.65) * s); return `rgb(${g},${g},${g})`; };
+  function prep(cv, w, h) { const d = 2; cv.width = w * d; cv.height = h * d; cv.style.width = w + "px"; cv.style.height = h + "px"; const c = cv.getContext("2d"); c.setTransform(d, 0, 0, d, 0, 0); return c; }
+  /** 입체 그림. upto: 이 층까지만, cur: 이 층만 색, 아래층은 회색 */
+  function drawIso(cv, W, H, upto = M.Y - 1, cur = -1) {
+    const c = prep(cv, W, H), HR = 5 / 8, raw = (x, y, z) => [(x - z), (x + z) * 0.5 - y * HR], pts = [];
+    for (const x of [0, M.X]) for (const y of [0, M.Y]) for (const z of [0, M.Z]) pts.push(raw(x, y, z));
+    const xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]), mnx = Math.min(...xs), mxx = Math.max(...xs), mny = Math.min(...ys), mxy = Math.max(...ys);
+    const s = Math.min((W - 16) / (mxx - mnx), (H - 16) / (mxy - mny)), ox = (W - (mxx - mnx) * s) / 2 - mnx * s, oy = (H - (mxy - mny) * s) / 2 - mny * s, P = (x, y, z) => { const r = raw(x, y, z); return [r[0] * s + ox, r[1] * s + oy]; };
+    const g = (x, y, z) => (y > upto ? -1 : M.get(x, y, z)), cells = [];
+    for (let y = 0; y <= upto; y++) for (let z = 0; z < M.Z; z++) for (let x = 0; x < M.X; x++) if (g(x, y, z) >= 0) cells.push([x, y, z]);
+    cells.sort((a, b) => (a[0] + a[1] + a[2]) - (b[0] + b[1] + b[2]));
+    const poly = (pp, f) => { c.beginPath(); c.moveTo(...pp[0]); for (const p of pp.slice(1)) c.lineTo(...p); c.closePath(); c.fillStyle = f; c.fill(); c.strokeStyle = "rgba(0,0,0,.2)"; c.lineWidth = 0.7; c.stroke(); };
+    for (const [x, y, z] of cells) {
+      const rgb = PAL[g(x, y, z)].rgb, f = cur >= 0 && y !== cur ? gray : shade, top = g(x, y + 1, z) < 0;
+      if (top) poly([P(x, y + 1, z), P(x + 1, y + 1, z), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)], f(rgb, 1));
+      if (g(x + 1, y, z) < 0) poly([P(x + 1, y, z), P(x + 1, y, z + 1), P(x + 1, y + 1, z + 1), P(x + 1, y + 1, z)], f(rgb, 0.82));
+      if (g(x, y, z + 1) < 0) poly([P(x, y, z + 1), P(x + 1, y, z + 1), P(x + 1, y + 1, z + 1), P(x, y + 1, z + 1)], f(rgb, 0.66));
+    }
+  }
+  /** 층 지도: 위에서 본 칸. 이 층 칸 = 색 + 번호, 바로 아래층에만 있는 칸 = 회색 점 (위치 맞춤용). hl: 이 색만 강조 */
+  function drawMap(cv, y, W, maxH, hl = -1) {
+    const lab = 18, s = Math.min((W - lab - 6) / M.X, (maxH - lab - 22) / M.Z), H = lab + M.Z * s + 22, c = prep(cv, W, H);
+    const ox = lab + (W - lab - M.X * s) / 2, oy = lab;
+    c.font = `600 ${Math.min(11, s * 0.5)}px "IBM Plex Sans KR"`; c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#6b7387";
+    for (let x = 0; x < M.X; x++) c.fillText(colName(x), ox + x * s + s / 2, lab / 2);
+    for (let z = 0; z < M.Z; z++) c.fillText(String(z + 1), ox - 10, oy + z * s + s / 2);
+    for (let z = 0; z < M.Z; z++) for (let x = 0; x < M.X; x++) {
+      const X0 = ox + x * s, Y0 = oy + z * s, v = M.get(x, y, z), below = y > 0 ? M.get(x, y - 1, z) : -1;
+      c.strokeStyle = "#d8deea"; c.lineWidth = 0.6; c.strokeRect(X0, Y0, s, s);
+      if (v >= 0) {
+        const dim = hl >= 0 && v !== hl, rgb = PAL[v].rgb;
+        c.fillStyle = dim ? "#f1f3f7" : rgbS(v); c.fillRect(X0 + 0.8, Y0 + 0.8, s - 1.6, s - 1.6);
+        c.strokeStyle = dim ? "#dfe3ea" : "rgba(0,0,0,.35)"; c.lineWidth = 0.8; c.strokeRect(X0 + 0.8, Y0 + 0.8, s - 1.6, s - 1.6);
+        c.fillStyle = dim ? "#c3c8d2" : lum(rgb) < 120 ? "#fff" : "#1b2130";
+        c.font = `700 ${Math.max(6, s * 0.42)}px ui-monospace,Menlo,monospace`; c.fillText(no(v), X0 + s / 2, Y0 + s / 2 + 0.5);
+      } else if (below >= 0) {
+        c.fillStyle = "#c9ced8"; c.beginPath(); c.arc(X0 + s / 2, Y0 + s / 2, s * 0.12, 0, Math.PI * 2); c.fill();
+      }
+    }
+    c.fillStyle = "#2f6fd6"; c.font = '700 11px "IBM Plex Sans KR"'; c.fillText("▼ 앞 (이쪽이 내 앞)", ox + (M.X * s) / 2, oy + M.Z * s + 12);
+    return H;
+  }
+  const canvas = (w, h, cls = "") => { const cv = document.createElement("canvas"); cv.className = cls; cv.width = w; cv.height = h; return cv; };
+  const qrImg = '<img src="qr-sample.svg" alt="설명서 QR">';
+
+  /* ---------- PDF ---------- */
+  if (V === "pdf") {
+    const root = document.getElementById("pdf"), pages = [];
+    const foot = (n) => `<div class="foot"><span>브릭라이즈 조립 설명서 · ${ORDER.code}</span><span>${n}</span></div>`;
+    // 1쪽 표지
+    pages.push(`<section class="page cover"><div class="logo"><i></i>브릭라이즈</div><h1>내 브릭 조립 설명서</h1>
+      <p class="sub">아래층부터 한 층씩, 지도에 적힌 색 번호대로 끼우면 완성돼요.</p>
+      <div class="hero" id="hero"></div>
+      <div class="facts"><div>주문 코드<b class="mono">${ORDER.code}</b></div><div>크기<b>입체 ${ORDER.tier}</b></div><div>완성 크기 (약)<b>${sizeText}</b></div>
+      <div>블럭 수<b>${totalN.toLocaleString()}개</b></div><div>층 수<b>${M.Y}층</b></div><div>사용 색상<b>${total.size}색</b></div></div>${foot(1)}</section>`);
+    // 2쪽 부품·요령
+    const rows = [...total].sort((a, b) => a[0] - b[0]).map(([v, n]) => `<tr><td><span class="sw" style="background:${rgbS(v)};color:${lum(PAL[v].rgb) < 120 ? "#fff" : "#1b2130"}">${no(v)}</span></td><td class="nm">${PAL[v].name}</td><td>${n}개</td><td>+${spare(n)}개</td><td>☐</td></tr>`).join("");
+    pages.push(`<section class="page"><h2 class="pt">1. 블럭 확인하기</h2>
+      <table class="parts"><thead><tr><th>번호</th><th>색</th><th>필요한 수</th><th>여분</th><th>확인</th></tr></thead><tbody>${rows}</tbody></table>
+      <div class="tips">
+        <div><b><em>1</em>색깔별로 나눠 두세요</b>접시나 종이컵에 번호를 적어 색별로 담아 두면 찾기 쉬워요.</div>
+        <div><b><em>2</em>지도 아래쪽이 앞이에요</b>설명서를 내 앞에 두고, 지도의 ▼ 앞 표시가 내 쪽을 보게 놓으세요.</div>
+        <div><b><em>3</em>1층부터 한 층씩</b>1층을 모두 끼운 뒤 2층을 위에 올려요. 회색 점은 바로 아래층 블럭 자리예요.</div>
+        <div><b><em>4</em>망치로 톡톡</b>한 층을 다 놓으면 동봉된 망치로 윗면을 가볍게 두드려 단단히 끼워요.</div>
+        <div><b><em>5</em>안쪽도 모두 채워요</b>보이지 않는 안쪽 칸도 지도대로 채워야 튼튼하고 모양이 맞아요.</div>
+        <div><b><em>6</em>흑백으로 인쇄해도 돼요</b>칸마다 색 번호가 적혀 있어요. 휴대폰 설명서에서는 색을 눌러 그 색 칸만 볼 수 있어요.</div>
+      </div>${foot(2)}</section>`);
+    // 층 페이지 (한 쪽에 2층)
+    for (let y = 0; y < M.Y; y += 2) {
+      const blocks = [y, y + 1].filter((k) => k < M.Y).map((k) => `<div class="layer"><h3>${k + 1}층 <small>${k === 0 ? "맨 아래" : k === M.Y - 1 ? "맨 위" : ""} · 이 층 ${layerCounts(k).reduce((a, b) => a + b[1], 0)}개</small></h3>
+        <div class="mapwrap" data-layer="${k}"></div><div class="side"><div class="mini" data-mini="${k}"></div>
+        <div class="need">${layerCounts(k).map(([v, n]) => `<div><span class="sw" style="background:${rgbS(v)};color:${lum(PAL[v].rgb) < 120 ? "#fff" : "#1b2130"}">${no(v)}</span>${PAL[v].name}<b>${n}</b></div>`).join("")}</div></div></div>`).join("");
+      pages.push(`<section class="page">${blocks}${foot(pages.length + 1)}</section>`);
+    }
+    pages.push(`<section class="page done"><div class="logo" style="justify-content:center"><i></i>브릭라이즈</div><h1>완성!</h1>
+      <div class="hero" id="hero2"></div>
+      <p>블럭이 모자라거나 잘 안 맞는 곳이 있으면<br><b>네이버 톡톡</b>으로 주문 코드 <b class="mono">${ORDER.code}</b>와 함께 알려 주세요.</p>${foot(pages.length + 1)}</section>`);
+    root.innerHTML = pages.join("");
+    const mm = 3.78;
+    const hero = canvas(1, 1); document.getElementById("hero").append(hero); drawIso(hero, 170 * mm, 112 * mm);
+    const hero2 = canvas(1, 1); document.getElementById("hero2").append(hero2); drawIso(hero2, 150 * mm, 105 * mm);
+    root.querySelectorAll("[data-layer]").forEach((el) => { const cv = canvas(1, 1); el.append(cv); drawMap(cv, +el.dataset.layer, 124 * mm, 112 * mm); });
+    root.querySelectorAll("[data-mini]").forEach((el) => { const cv = canvas(1, 1); el.append(cv); drawIso(cv, 46 * mm, 36 * mm, +el.dataset.mini, +el.dataset.mini); });
+  }
+
+  /* ---------- QR 안내지 ---------- */
+  if (V === "card") {
+    document.getElementById("card").innerHTML = `<div class="card"><div class="logo"><i></i>브릭라이즈</div>
+      <h1>조립 설명서는<br>휴대폰으로 보세요</h1><div class="qr">${qrImg}</div>
+      <p>카메라로 QR을 찍으면 <b>내 키트 전용</b> 설명서가 열려요.<br>층마다 어디에 무슨 색을 끼울지 보여 드려요.<br>종이로 보고 싶으면 거기서 PDF로 인쇄할 수 있어요.</p>
+      <div class="meta"><div>주문 코드<b class="mono">${ORDER.code}</b></div><div>크기<b>입체 ${ORDER.tier}</b></div><div>블럭 · 층<b>${totalN}개 · ${M.Y}층</b></div></div>
+      <div class="help">블럭이 모자라면 네이버 톡톡으로 주문 코드와 함께 알려 주세요.</div></div>`;
+  }
+
+  /* ---------- 휴대폰 설명서 ---------- */
+  if (V === "mobile") {
+    const y = Math.min(M.Y - 1, +(q.get("layer") || 0)), hl = q.has("hl") ? PAL.findIndex((p) => p.no === q.get("hl")) : -1, cnt = layerCounts(y);
+    const root = document.getElementById("mobile");
+    root.innerHTML = `<div class="m"><header><div class="logo" style="font-size:19px"><i></i>브릭라이즈</div><span class="code mono">${ORDER.code}</span></header>
+      <div class="bar"><span style="width:${((y + 1) / M.Y) * 100}%"></span></div>
+      <div class="top"><div><h2>${y + 1}층 <span style="font-size:18px;color:#6b7387">/ ${M.Y}층</span></h2><p>이 층 블럭 ${cnt.reduce((a, b) => a + b[1], 0)}개 · ${y === 0 ? "맨 아래층부터 시작해요" : "회색 점 = 바로 아래층 자리"}</p></div><span id="mini"></span></div>
+      <div class="map" id="map"></div>
+      <p class="hint">${hl >= 0 ? `<b>${PAL[hl].no} ${PAL[hl].name}</b>만 보고 있어요. 다시 누르면 전체 보기.` : "색을 누르면 그 색 칸만 보여 줘요. 화면을 두 손가락으로 벌리면 크게 볼 수 있어요."}</p>
+      <div class="chips">${cnt.map(([v, n]) => `<span class="${v === hl ? "on" : ""}"><i style="background:${rgbS(v)}"></i>${no(v)} ${PAL[v].name} <b>${n}</b></span>`).join("")}</div>
+      <div class="links"><span>부품 목록</span><span>완성 모습 돌려 보기</span><span>PDF로 인쇄</span></div>
+      <div class="nav"><button>← ${y}층</button><button class="go">${y + 1 < M.Y ? `${y + 2}층으로 →` : "완성!"}</button></div></div>`;
+    const mini = canvas(1, 1); document.getElementById("mini").append(mini); drawIso(mini, 96, 78, y, y);
+    const map = canvas(1, 1); document.getElementById("map").append(map); drawMap(map, y, 366, 400, hl);
+  }
+
+  await document.fonts.ready;
+  document.body.dataset.ready = "1";
+})();
+</script>
+</body>
+</html>
