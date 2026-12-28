@@ -33,6 +33,20 @@ const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", "
     await el.screenshot({ path: path.join(OUT, name) });
     console.log("saved", name);
   }
+  // 상품(단계)별: 대표 이미지(크기 표시) + 상세 통 이미지 848px (2026-12-28)
+  const TIER_OUT = path.join(OUT, "tiers");
+  fs.mkdirSync(TIER_OUT, { recursive: true });
+  const NAMES = { XS: "1_초소형", SM: "2_소형", MD: "3_중형", LG: "4_대형", XL: "5_초대형" };
+  for (const [t, name] of Object.entries(NAMES)) {
+    for (const [sel, file, dsf] of [["#thumb", `${name}_대표이미지_1000.png`, 1], ["#detail", `${name}_상세_848.png`, 848 / 860]]) {
+      const p = await browser.newPage({ viewport: { width: 1200, height: 1200 }, deviceScaleFactor: dsf });
+      await p.goto(`http://127.0.0.1:${port}/marketing/poster/poster.html?tier=${t}`);
+      await p.waitForSelector("body[data-ready='1']", { timeout: 30000 });
+      await (await p.$(sel)).screenshot({ path: path.join(TIER_OUT, file) });
+      await p.close();
+    }
+    console.log("saved tier", name);
+  }
   await browser.close();
   server.close();
 })().catch((e) => { console.error(e); process.exit(1); });
