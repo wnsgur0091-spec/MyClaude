@@ -107,8 +107,8 @@ table.parts td.nm{text-align:left}
   // 캔버스 글자에 쓸 글꼴을 먼저 받아 둔다
   await Promise.all(['600 11px "IBM Plex Sans KR"', '700 11px "IBM Plex Sans KR"', '20px "Do Hyeon"'].map((f) => document.fonts.load(f).catch(() => {})));
   const PAL = DEMO.pal, A = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  // expires: 설명서 열람 기한 = 택배 발송일 + 14일 (2026-12-28 결정). 안내지는 발송 당일 인쇄하므로 날짜를 그대로 찍는다
-  const ORDER = { code: "SM-1224-K7QX", tier: "소형", url: "brickrize.vercel.app/m/…", expires: "2027. 1. 11." };
+  // expires: 설명서 열람 기한 = 결제일 + 30일 (2026-12-28 결정). 안내지 인쇄 때 이미 정해진 날짜라 날짜를 그대로 찍는다
+  const ORDER = { code: "SM-1224-K7QX", tier: "소형", url: "brickrize.vercel.app/m/…", expires: "2027. 1. 23." };
 
   /* ---- 모델 (Y = 층, 아래에서 위로. 지도에서 z가 클수록 앞) ---- */
   function mk(X, Y, Z) { return { X, Y, Z, v: new Int16Array(X * Y * Z).fill(-1), get(x, y, z) { return (x < 0 || y < 0 || z < 0 || x >= X || y >= Y || z >= Z) ? -1 : this.v[(y * Z + z) * X + x]; }, set(x, y, z, c) { this.v[(y * Z + z) * X + x] = c; } }; }
@@ -219,7 +219,7 @@ table.parts td.nm{text-align:left}
     document.getElementById("card").innerHTML = `<div class="card"><div class="logo"><i></i>브릭라이즈</div>
       <h1>조립 설명서는<br>휴대폰으로 보세요</h1><div class="qr">${qrImg}</div>
       <p>카메라로 QR을 찍으면 <b>내 키트 전용</b> 설명서가 열려요.<br>층마다 어디에 무슨 색을 끼울지 보여 드려요.</p>
-      <div class="exp"><b>${ORDER.expires}까지</b> 열 수 있어요 (발송일부터 14일)<br>계속 보려면 설명서 화면에서 <b>PDF로 저장</b>해 두세요.</div>
+      <div class="exp"><b>${ORDER.expires}까지</b> 열 수 있어요 (결제일부터 30일)<br>계속 보려면 설명서 화면에서 <b>PDF로 저장</b>해 두세요.</div>
       <div class="meta"><div>주문 코드<b class="mono">${ORDER.code}</b></div><div>크기<b>입체 ${ORDER.tier}</b></div><div>블럭 · 층<b>${totalN}개 · ${M.Y}층</b></div></div>
       <div class="help">블럭이 모자라면 네이버 톡톡으로 주문 코드와 함께 알려 주세요.</div></div>`;
   }
