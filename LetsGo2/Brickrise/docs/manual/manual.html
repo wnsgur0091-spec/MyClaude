@@ -70,6 +70,7 @@ table.parts td.nm{text-align:left}
 .card p{font-size:9pt;color:var(--ink-2);line-height:1.55}
 .card .meta{margin-top:auto;width:100%;display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--line);padding-top:3mm;font-size:7.5pt;color:var(--ink-3)}
 .card .meta b{display:block;font-size:10pt;color:var(--ink);margin-top:.5mm}
+.card .exp{margin-top:3mm;font-size:8.5pt;line-height:1.5;background:#fff6dc;border-radius:2mm;padding:2mm 3mm;color:var(--ink-2)}
 .card .help{margin-top:3mm;font-size:7.5pt;color:var(--ink-3)}
 
 /* ---------- 휴대폰 설명서 ---------- */
@@ -106,7 +107,8 @@ table.parts td.nm{text-align:left}
   // 캔버스 글자에 쓸 글꼴을 먼저 받아 둔다
   await Promise.all(['600 11px "IBM Plex Sans KR"', '700 11px "IBM Plex Sans KR"', '20px "Do Hyeon"'].map((f) => document.fonts.load(f).catch(() => {})));
   const PAL = DEMO.pal, A = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  const ORDER = { code: "SM-1224-K7QX", tier: "소형", url: "brickrize.vercel.app/m/…" };
+  // expires: 설명서 열람 기한 = 택배 발송일 + 14일 (2026-12-28 결정). 안내지는 발송 당일 인쇄하므로 날짜를 그대로 찍는다
+  const ORDER = { code: "SM-1224-K7QX", tier: "소형", url: "brickrize.vercel.app/m/…", expires: "2027. 1. 11." };
 
   /* ---- 모델 (Y = 층, 아래에서 위로. 지도에서 z가 클수록 앞) ---- */
   function mk(X, Y, Z) { return { X, Y, Z, v: new Int16Array(X * Y * Z).fill(-1), get(x, y, z) { return (x < 0 || y < 0 || z < 0 || x >= X || y >= Y || z >= Z) ? -1 : this.v[(y * Z + z) * X + x]; }, set(x, y, z, c) { this.v[(y * Z + z) * X + x] = c; } }; }
@@ -178,7 +180,7 @@ table.parts td.nm{text-align:left}
     const foot = (n) => `<div class="foot"><span>브릭라이즈 조립 설명서 · ${ORDER.code}</span><span>${n}</span></div>`;
     // 1쪽 표지
     pages.push(`<section class="page cover"><div class="logo"><i></i>브릭라이즈</div><h1>내 브릭 조립 설명서</h1>
-      <p class="sub">아래층부터 한 층씩, 지도에 적힌 색 번호대로 끼우면 완성돼요.</p>
+      <p class="sub">아래층부터 한 층씩, 지도에 적힌 색 번호대로 끼우면 완성돼요. (휴대폰 설명서에서 고객이 직접 저장·인쇄하는 PDF)</p>
       <div class="hero" id="hero"></div>
       <div class="facts"><div>주문 코드<b class="mono">${ORDER.code}</b></div><div>크기<b>입체 ${ORDER.tier}</b></div><div>완성 크기 (약)<b>${sizeText}</b></div>
       <div>블럭 수<b>${totalN.toLocaleString()}개</b></div><div>층 수<b>${M.Y}층</b></div><div>사용 색상<b>${total.size}색</b></div></div>${foot(1)}</section>`);
@@ -192,7 +194,7 @@ table.parts td.nm{text-align:left}
         <div><b><em>3</em>1층부터 한 층씩</b>1층을 모두 끼운 뒤 2층을 위에 올려요. 회색 점은 바로 아래층 블럭 자리예요.</div>
         <div><b><em>4</em>망치로 톡톡</b>한 층을 다 놓으면 동봉된 망치로 윗면을 가볍게 두드려 단단히 끼워요.</div>
         <div><b><em>5</em>안쪽도 모두 채워요</b>보이지 않는 안쪽 칸도 지도대로 채워야 튼튼하고 모양이 맞아요.</div>
-        <div><b><em>6</em>흑백으로 인쇄해도 돼요</b>칸마다 색 번호가 적혀 있어요. 휴대폰 설명서에서는 색을 눌러 그 색 칸만 볼 수 있어요.</div>
+        <div><b><em>6</em>저장해 두면 언제든 볼 수 있어요</b>칸마다 색 번호가 적혀 있어요. 휴대폰 설명서에서는 색을 눌러 그 색 칸만 볼 수 있어요.</div>
       </div>${foot(2)}</section>`);
     // 층 페이지 (한 쪽에 2층)
     for (let y = 0; y < M.Y; y += 2) {
@@ -216,7 +218,8 @@ table.parts td.nm{text-align:left}
   if (V === "card") {
     document.getElementById("card").innerHTML = `<div class="card"><div class="logo"><i></i>브릭라이즈</div>
       <h1>조립 설명서는<br>휴대폰으로 보세요</h1><div class="qr">${qrImg}</div>
-      <p>카메라로 QR을 찍으면 <b>내 키트 전용</b> 설명서가 열려요.<br>층마다 어디에 무슨 색을 끼울지 보여 드려요.<br>종이로 보고 싶으면 거기서 PDF로 인쇄할 수 있어요.</p>
+      <p>카메라로 QR을 찍으면 <b>내 키트 전용</b> 설명서가 열려요.<br>층마다 어디에 무슨 색을 끼울지 보여 드려요.</p>
+      <div class="exp"><b>${ORDER.expires}까지</b> 열 수 있어요 (발송일부터 14일)<br>계속 보려면 설명서 화면에서 <b>PDF로 저장</b>해 두세요.</div>
       <div class="meta"><div>주문 코드<b class="mono">${ORDER.code}</b></div><div>크기<b>입체 ${ORDER.tier}</b></div><div>블럭 · 층<b>${totalN}개 · ${M.Y}층</b></div></div>
       <div class="help">블럭이 모자라면 네이버 톡톡으로 주문 코드와 함께 알려 주세요.</div></div>`;
   }
@@ -231,7 +234,8 @@ table.parts td.nm{text-align:left}
       <div class="map" id="map"></div>
       <p class="hint">${hl >= 0 ? `<b>${PAL[hl].no} ${PAL[hl].name}</b>만 보고 있어요. 다시 누르면 전체 보기.` : "색을 누르면 그 색 칸만 보여 줘요. 화면을 두 손가락으로 벌리면 크게 볼 수 있어요."}</p>
       <div class="chips">${cnt.map(([v, n]) => `<span class="${v === hl ? "on" : ""}"><i style="background:${rgbS(v)}"></i>${no(v)} ${PAL[v].name} <b>${n}</b></span>`).join("")}</div>
-      <div class="links"><span>부품 목록</span><span>완성 모습 돌려 보기</span><span>PDF로 인쇄</span></div>
+      <div class="links"><span>부품 목록</span><span>완성 모습 돌려 보기</span><span>PDF로 저장</span></div>
+      <p class="hint" style="font-size:11.5px;color:#6b7387;padding-bottom:6px">이 설명서는 ${ORDER.expires}까지 열 수 있어요. PDF로 저장하면 그 뒤에도 볼 수 있어요.</p>
       <div class="nav"><button>← ${y}층</button><button class="go">${y + 1 < M.Y ? `${y + 2}층으로 →` : "완성!"}</button></div></div>`;
     const mini = canvas(1, 1); document.getElementById("mini").append(mini); drawIso(mini, 96, 78, y, y);
     const map = canvas(1, 1); document.getElementById("map").append(map); drawMap(map, y, 366, 400, hl);
