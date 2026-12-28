@@ -5,7 +5,7 @@
 
 영문 표기는 **Brickrize**로 통일 (2026-12-16, 사이트 주소 `brickrize.vercel.app`, 스토어 `brickrize_test`). 저장소 폴더 이름 `LetsGo2/Brickrise`만 Vercel 루트 디렉터리 설정 때문에 그대로 둔다.
 - 예전 주소 `brickrise.vercel.app`의 화면 요청은 새 주소로 308 리다이렉트 (2026-12-24, `web/src/middleware.ts`). `/api/`는 넘기지 않음(연동 서버가 예전 주소를 써도 인증 헤더가 빠지지 않게)
-- **공용 GitHub 이전 계획 (2026-12-24):** 팀원이 공용 GitHub 조직·저장소를 만들면 알려 주기로 함 → 지금까지 개발한 `LetsGo2/Brickrise` 전체를 커밋 기록째로 옮김(폴더가 저장소 루트가 됨) → 그 뒤로는 공용 저장소에 PR·머지. 이어서 공용 Vercel 팀(Pro)으로 프로젝트 이전, 그다음 3D 파이프라인 연결
+- **공용 GitHub 이전 계획 (2026-12-24):** 팀원이 공용 GitHub 조직·저장소를 만들면 알려 주기로 함 → 지금까지 개발한 `LetsGo2/Brickrise` 전체를 커밋 기록째로 옮김(폴더가 저장소 루트가 됨) → 그 뒤로는 공용 저장소에 PR·머지. **GitHub 이전을 마친 뒤** Vercel Pro 전환 방법을 다시 안내할 것 (사용자 요청, 2026-12-28): 운영자 개인 계정이 유일한 Owner(유료 1자리, 월 20달러), 결제 이메일·카드도 운영자 개인, 팀원은 Viewer(무료)로 초대. 지금 팀(my-claude) Settings → Billing에서 Pro 전환(안 되면 Pro 팀 생성 후 프로젝트 Transfer, Neon·Blob 이전 순서 확인) → Members에서 Viewer 초대 → Git 연결을 공용 저장소로 변경. 그다음 3D 파이프라인 연결
 
 이 파일은 claude.ai 대화(2026년 10~11월)에서 정한 내용을 정리한 것이다. 법률 관련 항목은 아직 변호사 자문 전이다.
 
